@@ -1,14 +1,4 @@
 // === Meta ===
-// Release build based on 20261203 (Mariusthvdb/custom-ui @ master).
-// Changes vs 20261203 (verified bug fixes):
-//   1. Entity card hook runs when _config OR hass changes (release required both),
-//      and clears --state-icon-color when the entity has no icon_color.
-//   2. Untemplated attribute/state fallback uses ?? instead of ||, so falsy
-//      originals (0, "", false) are passed to templates correctly.
-//   3. Templates evaluate in two passes over the merged states, so reading another
-//      entity's templated attribute no longer depends on object key order.
-//   Plus a behavior-neutral perf tweak: compiled template functions are cached
-//   (the release re-runs new Function on every evaluation).
 const Name = "Custom-ui";
 const Version = "20261203-b";
 const Description = "add attributes icon_color and templates";
