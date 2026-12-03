@@ -1,6 +1,16 @@
 // === Meta ===
+// Release build based on 20261203 (Mariusthvdb/custom-ui @ master).
+// Changes vs 20261203 (verified bug fixes):
+//   1. Entity card hook runs when _config OR hass changes (release required both),
+//      and clears --state-icon-color when the entity has no icon_color.
+//   2. Untemplated attribute/state fallback uses ?? instead of ||, so falsy
+//      originals (0, "", false) are passed to templates correctly.
+//   3. Templates evaluate in two passes over the merged states, so reading another
+//      entity's templated attribute no longer depends on object key order.
+//   Plus a behavior-neutral perf tweak: compiled template functions are cached
+//   (the release re-runs new Function on every evaluation).
 const Name = "Custom-ui";
-const Version = "20261203";
+const Version = "20261203-b";
 const Description = "add attributes icon_color and templates";
 const Url = "https://github.com/Mariusthvdb/custom-ui";
 
@@ -14,15 +24,18 @@ console.groupEnd();
 
 // Define the custom-ui object and its methods
 window.customUI = {
+  // Cache of compiled template functions, keyed by function body
+  _templateCache: new Map(),
+
   // Debug logging follows this browser's own HA toggle (Settings > Tools > Debug
   // writes the localStorage "debugConnection" key), so each browser debugs independently.
   get debug() {
-    try { return !!localStorage.getItem("debugConnection"); } catch (e) { return false; }
+    try { return !!llocalStorage.getItem("debugConnection")); } catch (e) { return false; }
   },
 
   // Helper function to find an element either in shadowRoot or regular DOM
   lightOrShadow(elem, selector) {
-    const root = elem?.renderRoot ?? elem?.shadowRoot ?? elem;
+    const root = elem?.renderRoot ?? elem/.shadowRoot ?? elem;
     return root?.querySelector(selector);
   },
 
@@ -38,239 +51,116 @@ window.customUI = {
       if (key === "state") {
         console.warn(
           `State templating is not supported anymore, please check your customization for ${entity.entity_id}`
-        );
-        continue;
-      }
+
+NÂÛÛ[YNÂBÛÛÝ[\]HH[\]\ÖÚÙ^WNÂÛÛÝ[YHHÚ[ÝËÝ\ÝÛURKÛÛ\]U[\]J[\]K\ÜËÝ]\Ë[]K[]K]X]\Ë[]K[[\]YØ]X]\ÏËÚÙ^WHÏÈ[]K]X]\ÖÚÙ^WK[]K[[\]YÜÝ]HÏÈ[]KÝ]B
+NÂY
+[YHOOH[
+H]Ð]X]\ÖÚÙ^WHH[YNÂBY
+SØXÝÙ^\Ê]Ð]X]\ÊK[Ý
+H]\[]NÂ]\Â[]K]X]\ÎÂ[]K]X]\Ë]Ð]X]\ÂK[[\]YØ]X]\Î[]K[[\]YØ]X]\ÈÏÈ[]K]X]\ÂNÂKËÈ[Ý[HÛÚÈÈ\]HHÝ]\ÈÚ][\]H]X]\Â[Ý[[\]P]X]\ÒÛÚÊ
+HÂÝ\ÝÛQ[[Y[ËÚ[Y[Y
+ÛYKX\ÜÚ\Ý[K[
 
-      const template = templates[key];
-      const value = window.customUI.computeTemplate(
-        template,
-        hass,
-        states,
-        entity,
-        entity.attributes,
-        entity.untemplated_attributes?.[key] || entity.attributes[key],
-        entity.untemplated_state || entity.state
-      );
+HOÂÛÛÝÛYP\ÜÚ\Ý[HÝ\ÝÛQ[[Y[ËÙ]
+ÛYKX\ÜÚ\Ý[NÂY
+ZÛYP\ÜÚ\Ý[ËÝÝ\OËÝ\]R\ÜÊH]\ÂÛÛÝÜYÚ[[\]HHÛYP\ÜÚ\Ý[ÝÝ\KÝ\]R\ÜÎÂÛYP\ÜÚ\Ý[ÝÝ\KÝ\]R\ÜÈH[Ý[Û\]JØHÂY
+ØÝ]\ÊHÂËÈ[\]\ÈX^H\[Û[H[]KÛÈ][X]HYØZ[ÝY\ÙYÝ]\ËÛÛÝ][Ý\ÔÝ]\ÈH\Ë\ÜÏËÝ]\ÈßNÂÛÛÝÝ]\ÈHÈ][Ý\ÔÝ]\ËØÝ]\ÈNÂÛÛÝ\ÜÈHÈ\Ë\ÜËØÝ]\ÈNÂÛÛÝ\]YÝ]\ÈHÈÝ]\ÈNÂÛÛÝÚ[ÙY[]Y\ÈH×NÂ]Ý]\Õ\]YH[ÙNÂÛÛÝ[\]YÙ^\ÈHØXÝÙ^\ÊÝ]\ÊK[\Ù^HOÝ]\ÖÚÙ^WK]X]\ÏË[\]\Â
+NÂËÈ\Ý\ÜÎ][X]H]\H[\]Y[]HYØZ[ÝHY\ÙY[]Ý]\ËÜ
+ÛÛÝÙ^HÙ[\]YÙ^\ÊHÂ\]YÝ]\ÖÚÙ^WHHÚ[ÝËÝ\ÝÛURKX^XP\U[\]P]X]\Ê\ÜËÝ]\ËÝ]\ÖÚÙ^WB
+NÂBËÈÙXÛÛ\ÜÎKY][X]HYØZ[ÝH\Ý\\ÜÈ\Ý[ËÛÈ[\]\ÂËÈXY[È[Ý\[]IÜÈ[\]Y]X]HÛÝ\[ÛÙ^HÜ\ÛÛÝ\Ý\ÜÒ\ÜÈHÈ\ÜËÝ]\Î\]YÝ]\ÈNÂÜ
+ÛÛÝÙ^HÙ[\]YÙ^\ÊHÂ\]YÝ]\ÖÚÙ^WHHÚ[ÝËÝ\ÝÛURKX^XP\U[\]P]X]\Ê\Ý\ÜÒ\ÜË\]YÝ]\Ë\]YÝ]\ÖÚÙ^WB
+NÂBÜ
+ÛÛÝÙ^HÙ[\]YÙ^\ÊHÂÛÛÝ[]HHÝ]\ÖÚÙ^WNÂÛÛÝ]Ñ[]HH\]YÝ]\ÖÚÙ^WWNÂÛÛÝ[\]RÙ^\ÈHØXÝÙ^\Ê[]K]X]\Ë[\]\ÊNÂÛÛÝ][Ý\Ñ[]HH][Ý\ÔÝ]\ÖÚÙ^WWNÂÛÛÝÝ]]Ú[ÙYH[\]RÙ^\ËÛÛYJ[\]RÙ^HOÓÓÝ[ÚYJ][Ý\Ñ[]OË]X]\ÏËÝ[\]RÙ^WJHOOBÓÓÝ[ÚYJ]Ñ[]K]X]\ÖÝ[\]RÙ^WJB
+NÂÛÛÝYYÐ\HBY[]K[[\]YØ]X]\È[\]RÙ^\ËÛÛYJ[\]RÙ^HOÓÓÝ[ÚYJ[]K]X]\ÖÝ[\]RÙ^WJHOBÓÓÝ[ÚY_]Ñ[]K]X]\ÖÝ[\]RÙ^WJB
+NÂY
+YYÐ\JHÂÝ]\ÖÚÙ^WHH]Ñ[]NÂÝ]\Õ\]YHYNÂBY
+Ý]]Ú[ÙY
+HÚ[ÙY[]Y\Ë\Ú
+[]K[]WÚY
+NÂBY
+Ú[ÝËÝ\ÝÛURKXYÈ	Ú[ÙY[]Y\Ë[Ý
+HÂÛÛÛÛKÙÊØÝ\ÝÛK]ZWH[\]HÝ]]ÈÚ[ÙY	ØÚ[ÙY[]Y\Ë[ÝH
+	ØÚ[ÙY[]Y\ËÚ[JX
+NÂBY
+Ý]\Õ\]Y
+HÂØHÈØÝ]\ÎÈÝ]\ÈHNÂBB]\ÜYÚ[[\]KØ[
+\ËØNÂNÂJNÂKËÈ[Ý[HÛÚÈÈ\]HH[]HØ\Ú]Ý\ÝÛHÝ[[Â[Ý[[]PØ\Ý[[ÒÛÚÊ
+HÂÝ\ÝÛQ[[Y[ËÚ[Y[Y
+ZKY[]KXØ\K[
 
-      if (value !== null) newAttributes[key] = value;
-    }
+HOÂÛÛÝ[]PØ\HÝ\ÝÛQ[[Y[ËÙ]
+ZKY[]KXØ\NÂY
+Y[]PØ\
+H]\ÂY
+[]PØ\ÝÝ\OË\]Y
+HÂÛÛÝÜYÚ[[\]YH[]PØ\ÝÝ\K\]YÂ[]PØ\ÝÝ\K\]YH[Ý[ÛÝ\ÝÛU\]Y
+Ú[ÙYÜÊHÂY
+XÚ[ÙYÜË\ÊØÛÛYÈH	XÚ[ÙYÜË\Ê\ÜÈJHÂ]\ÜYÚ[[\]YØ[
+\ËÚ[ÙYÜÊNÂBÛÛÝ[]RYH\ËØÛÛYÏË[]NÂÛÛÝXÛÛÛÛÜH\Ë\ÜÏËÝ]\ÏËÙ[]RYOË]X]\ÏËXÛÛØÛÛÜÂY
+XÛÛÛÛÜHÂ\ËÝ[OËÙ]Ü\JK\Ý]KZXÛÛXÛÛÜXÛÛÛÛÜNÂH[ÙHÂ\ËÝ[OË[[ÝTÜ\JK\Ý]KZXÛÛXÛÛÜNÂB]\ÜYÚ[[\]YØ[
+\ËÚ[ÙYÜÊNÂNÂBJNÂKËÈ[Ý[HÛÚÈÈ\]HH]ÛØ\Ú]Ý\ÝÛHÝ[[Â[Ý[]ÛØ\Ý[[ÒÛÚÊ
+HÂÝ\ÝÛQ[[Y[ËÚ[Y[Y
+ZKX]ÛXØ\K[
 
-    if (!Object.keys(newAttributes).length) return entity;
+HOÂÛÛÝ]ÛØ\HÝ\ÝÛQ[[Y[ËÙ]
+ZKX]ÛXØ\NÂY
+X]ÛØ\
+H]\ÂY
+]ÛØ\ÝÝ\OË\]Y
+HÂÛÛÝÜYÚ[[\]YH]ÛØ\ÝÝ\K\]YÂ]ÛØ\ÝÝ\K\]YH[Ý[ÛÝ\ÝÛU\]Y
+Ú[ÙYÜÊHÂY
+XÚ[ÙYÜË\ÊÜÝ]SØJHÂ]\ÜYÚ[[\]YØ[
+\ËÚ[ÙYÜÊNÂBÛÛÝÛÛÜH\ËÜÝ]SØË]X]\ÏËXÛÛØÛÛÜÂY
+ÛÛÜHÂ\ËÝ[JÙ]Ü\JKZXÛÛ\[X\KXÛÛÜÛÛÜNÂB]\ÜYÚ[[\]YØ[
+\ËÚ[ÙYÜÊNÂBBJNÂKËÈ[Ý[HÛÚÈÈ\]HH[HØ\Ú]Ý\ÝÛHÝ[[Â[Ý[[PØ\Ý[[ÒÛÚÊ
+HÂÝ\ÝÛQ[[Y[ËÚ[Y[Y
+ZK][KXØ\K[
 
-    return {
-      ...entity,
-      attributes: {
-        ...entity.attributes,
-        ...newAttributes
-      },
-      untemplated_attributes: entity.untemplated_attributes ?? entity.attributes
-    };
-  },
+HOÂÛÛÝ[PØ\HÝ\ÝÛQ[[Y[ËÙ]
+ZK][KXØ\NÂY
+][PØ\
+H]\ÂY
+[PØ\ÝÝ\OË\]Y
+HÂÛÛÝÜYÚ[[\]YH[PØ\ÝÝ\K\]YÂ[PØ\ÝÝ\K\]YH[Ý[ÛÝ\ÝÛU\]Y
+Ú[ÙYÜÊHÂY
+XÚ[ÙYÜË\Ê\ÜÈJHÂ]\ÜYÚ[[\]YØ[
+\ËÚ[ÙYÜÊNÂBÛÛÝ[]RYH\ËØÛÛYÏË[]NÂÛÛÝXÛÛÛÛÜH\Ë\ÜÏËÝ]\ÏËÙ[]RYOË]X]\ÏËXÛÛØÛÛÜÂY
+XÛÛÛÛÜHÂÛÛÝPØ\H\Ë[\ÛÝË]Y\TÙ[XÝÜKXØ\NÂPØ\ËÝ[OËÙ]Ü\JK][KXÛÛÜXÛÛÛÛÜ[\Ü[NÂB]\ÜYÚ[[\]YØ[
+\ËÚ[ÙYÜÊNÂBBJNÂKËÈ[Ý[HÛÚÈÈ\]HHÝ]HYÙHÚ]Ý\ÝÛHÝ[[Â[Ý[Ý]PYÙTÝ[[ÒÛÚÊ
+HÂÝ\ÝÛQ[[Y[ËÚ[Y[Y
+Ý]KXYÙHK[
 
-  // Install a hook to update the states with template attributes
-  installTemplateAttributesHook() {
-    customElements.whenDefined("home-assistant").then(() => {
-      const homeAssistant = customElements.get("home-assistant");
-      if (!homeAssistant?.prototype?._updateHass) return;
+HOÂÛÛÝÝ]PYÙHHÝ\ÝÛQ[[Y[ËÙ]
+Ý]KXYÙHNÂY
+\Ý]PYÙJH]\ÂY
+Ý]PYÙKÝÝ\OË\]Y
+HÂÛÛÝÜYÚ[[\]YHÝ]PYÙKÝÝ\K\]YÂÝ]PYÙKÝÝ\K\]YH[Ý[ÛÝ\ÝÛU\]Y
+Ú[ÙYÜÊHÂY
+XÚ[ÙYÜË\ÊÝ]SØJHÂ]\ÜYÚ[[\]YØ[
+\ËÚ[ÙYÜÊNÂBÛÛÝÛÛÜH\ËÝ]SØË]X]\ÏËXÛÛØÛÛÜÂÛÛÝ\ÔXÝ\HHH]\ËÝ]SØË]X]\ÏË[]WÜXÝ\NÂY
+ÛÛÜ	Z\ÔXÝ\JHÂ\ËÝ[KXÚÙÜÝ[[XYÙHHÂ\ËÜÚÝÒXÛÛHYNÂ\ËÚXÛÛÝ[HHÈÛÛÜNÂB]\ÜYÚ[[\]YØ[
+\ËÚ[ÙYÜÊNÂNÂBJNÂKËÈ[Ý[[ÛÚÜÂ[Ý[Ý\ÝÛRÛÚÜÊ
+HÂ\Ë[Ý[[\]P]X]\ÒÛÚÊ
+NÂ\Ë[Ý[[]PØ\Ý[[ÒÛÚÊ
+NÂ\Ë[Ý[]ÛØ\Ý[[ÒÛÚÊ
+NÂ\Ë[Ý[[PØ\Ý[[ÒÛÚÊ
+NÂ\Ë[Ý[Ý]PYÙTÝ[[ÒÛÚÊ
+NÂK\Þ[È[]
 
-      const originalUpdate = homeAssistant.prototype._updateHass;
+HÂY
+\Ë[]ÛJH]\ÂÛÛÝXZ[H\ËYÚÜÚYÝÊØÝ[Y[ÛYKX\ÜÚ\Ý[NÂ]ØZ]]ÈÛZ\ÙJ
+\ÛÛJHOÂÛÛÝ[\[YHÙ][\[
 
-      homeAssistant.prototype._updateHass = function update(obj) {
-        if (obj.states) {
-          // Templates may depend on any entity, so evaluate against merged states.
-          const previousStates = this.hass?.states || {};
-          const states = { ...previousStates, ...obj.states };
-          const hass = { ...this.hass, ...obj, states };
-          const updatedStates = { ...states };
-          const changedEntities = [];
-          let statesUpdated = false;
 
-          for (const key of Object.keys(states)) {
-            const entity = states[key];
-            if (!entity.attributes?.templates) continue;
-
-            const newEntity = window.customUI.maybeApplyTemplateAttributes(
-              hass,
-              states,
-              entity
-            );
-            const templateKeys = Object.keys(entity.attributes.templates);
-            const previousEntity = previousStates[key];
-            const outputChanged = templateKeys.some(
-              templateKey =>
-                JSON.stringify(previousEntity?.attributes?.[templateKey]) !==
-                JSON.stringify(newEntity.attributes[templateKey])
-            );
-            const needsApply =
-              !entity.untemplated_attributes ||
-              templateKeys.some(
-                templateKey =>
-                  JSON.stringify(entity.attributes[templateKey]) !==
-                  JSON.stringify(newEntity.attributes[templateKey])
-              );
-
-            if (needsApply) {
-              states[key] = newEntity;
-              updatedStates[key] = newEntity;
-              statesUpdated = true;
-            }
-
-            if (outputChanged) changedEntities.push(entity.entity_id);
-          }
-
-          if (window.customUI.debug && changedEntities.length > 0) {
-            console.log(
-              `[custom-ui] template outputs changed: ${changedEntities.length} (${changedEntities.join(", ")})`
-            );
-          }
-
-          if (statesUpdated) {
-            obj = { ...obj, states: updatedStates };
-          }
-        }
-
-        return originalUpdate.call(this, obj);
-      };
-    });
-  },
-
-  // Install a hook to update the entity card with custom styling
-  installEntityCardStylingHook() {
-    customElements.whenDefined("hui-entity-card").then(() => {
-      const entityCard = customElements.get("hui-entity-card");
-      if (!entityCard) return;
-
-      if (entityCard.prototype?.updated) {
-        const originalUpdated = entityCard.prototype.updated;
-
-        entityCard.prototype.updated = function customUpdated(changedProps) {
-          if (!changedProps.has("_config") || !changedProps.has("hass")) {
-            return originalUpdated.call(this, changedProps);
-          }
-
-          const entityId = this._config?.entity;
-          const iconColor = this.hass?.states?.[entityId]?.attributes?.icon_color;
-
-          if (iconColor) {
-            this.style?.setProperty("--state-icon-color", iconColor);
-          }
-
-          return originalUpdated.call(this, changedProps);
-        };
-      }
-    });
-  },
-
-  // Install a hook to update the button card with custom styling
-  installButtonCardStylingHook() {
-    customElements.whenDefined("hui-button-card").then(() => {
-      const buttonCard = customElements.get("hui-button-card");
-      if (!buttonCard) return;
-
-      if (buttonCard.prototype?.updated) {
-        const originalUpdated = buttonCard.prototype.updated;
-
-        buttonCard.prototype.updated = function customUpdated(changedProps) {
-          if (!changedProps.has("_stateObj")) {
-            return originalUpdated.call(this, changedProps);
-          }
-
-          const color = this._stateObj?.attributes?.icon_color;
-          if (color) {
-            this.style?.setProperty("--icon-primary-color", color);
-          }
-
-          return originalUpdated.call(this, changedProps);
-        };
-      }
-    });
-  },
-
-  // Install a hook to update the Tile card with custom styling
-  installTileCardStylingHook() {
-    customElements.whenDefined("hui-tile-card").then(() => {
-      const tileCard = customElements.get("hui-tile-card");
-      if (!tileCard) return;
-
-      if (tileCard.prototype?.updated) {
-        const originalUpdated = tileCard.prototype.updated;
-
-        tileCard.prototype.updated = function customUpdated(changedProps) {
-          if (!changedProps.has("hass")) {
-            return originalUpdated.call(this, changedProps);
-          }
-
-          const entityId = this._config?.entity;
-          const iconColor = this.hass?.states?.[entityId]?.attributes?.icon_color;
-
-          if (iconColor) {
-            const haCard = this.renderRoot?.querySelector("ha-card");
-            haCard?.style?.setProperty("--tile-color", iconColor, "important");
-          }
-
-          return originalUpdated.call(this, changedProps);
-        };
-      }
-    });
-  },
-
-  // Install a hook to update the state badge with custom styling
-  installStateBadgeStylingHook() {
-    customElements.whenDefined("state-badge").then(() => {
-      const stateBadge = customElements.get("state-badge");
-      if (!stateBadge) return;
-
-      if (stateBadge.prototype?.updated) {
-        const originalUpdated = stateBadge.prototype.updated;
-
-        stateBadge.prototype.updated = function customUpdated(changedProps) {
-          if (!changedProps.has("stateObj")) {
-            return originalUpdated.call(this, changedProps);
-          }
-
-          const color = this.stateObj?.attributes?.icon_color;
-          const hasPicture = !!this.stateObj?.attributes?.entity_picture;
-
-          if (color && !hasPicture) {
-            this.style.backgroundImage = "";
-            this._showIcon = true;
-            this._iconStyle = { color };
-          }
-
-          return originalUpdated.call(this, changedProps);
-        };
-      }
-    });
-  },
-
-  // Install all hooks
-  installCustomHooks() {
-    this.installTemplateAttributesHook();
-    this.installEntityCardStylingHook();
-    this.installButtonCardStylingHook();
-    this.installTileCardStylingHook();
-    this.installStateBadgeStylingHook();
-  },
-
-  async init() {
-    if (this.initDone) return;
-
-    const main = this.lightOrShadow(document, "home-assistant");
-
-    await new Promise((resolve) => {
-      const intervalId = setInterval(() => {
-        if (main?.hass?.states) {
-          clearInterval(intervalId);
-          resolve();
-        }
-      }, 100);
-    });
-
-    this.installCustomHooks();
+HOÂY
+XZ[Ë\ÜÏËÝ]\ÊHÂÛX\[\[
+[\[Y
+NÂ\ÛÛJ
+NÂBKL
+NÂJNÂ\Ë[Ý[CustomHooks();
     this.initDone = true;
 
-    window.CUSTOM_UI_LIST = window.CUSTOM_UI_LIST || [];
+    window.CUSTOM_UI_LIST = window.CUSTOM_UI_LIST  || [];
     window.CUSTOM_UI_LIST.push({
       name: Name,
       version: `${Version} ${Description}`,
@@ -278,21 +168,26 @@ window.customUI = {
     });
   },
 
-  // Evaluate a template expression
+  // Evaluate a template expression (compiled functions are cached per template body)
   computeTemplate(template, hass, entities, entity, attributes, attribute, state) {
     const functionBody =
       template.indexOf("return") >= 0 ? template : `return \`${template}\`;`;
 
     try {
-      return new Function(
-        "hass",
-        "entities",
-        "entity",
-        "attributes",
-        "attribute",
-        "state",
-        functionBody
-      )(hass, entities, entity, attributes, attribute, state);
+      let fn = this._templateCache.get(functionBody);
+      if (!fn) {
+        fn = new Function(
+          "hass",
+          "entities",
+          "entity",
+          "attributes",
+          "attribute",
+           "state",
+          functionBody
+       );
+        this._templateCache.set(functionBody, fn);
+      }
+      return fn(hass, entities, entity, attributes, attribute, state);
     } catch (e) {
       console.warn(`${e.name}: ${e.message} in custom-ui template ${functionBody}`);
       return null;
