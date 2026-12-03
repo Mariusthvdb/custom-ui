@@ -87,9 +87,3 @@ As of release 20261203-b, the 2026 engine lives in `custom-ui.js` at the repo ro
 Marketplace serves it directly (`hacs.json` → `filename: custom-ui.js`, minimum HA 2026.1).
 The previous files moved to `legacy/` (`legacy/custom-ui.js`, `legacy/custom-ui-legacy.js`,
 `legacy/custom-attributes-templates.js`) for manual installs on older HA versions.
-
-20261203-b fixes, on top of 20261203:
-- entity card `icon_color` now applies on every state update (not only on initial render) and clears when `icon_color` is removed
-- templates receive the original `attribute`/`state` for falsy values (`0`, `""`, `false`) instead of the already-templated one
-- templates reading another entity's templated attribute no longer depend on entity key order (two-pass evaluation over merged states)
-- compiled template functions are cached (no `new Function` recompile per evaluation); the state-update hook stays synchronous
