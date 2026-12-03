@@ -1,6 +1,6 @@
 // === Meta ===
 const Name = "Custom-ui";
-const Version = "20261105";
+const Version = "20261203";
 const Description = "add attributes icon_color and templates";
 const Url = "https://github.com/Mariusthvdb/custom-ui";
 
@@ -27,7 +27,7 @@ window.customUI = {
   },
 
   // Apply template attributes to an entity's attributes
-  async maybeApplyTemplateAttributes(hass, states, entity) {
+  maybeApplyTemplateAttributes(hass, states, entity) {
     const templates = entity.attributes?.templates;
     if (!templates) return entity;
 
@@ -43,7 +43,7 @@ window.customUI = {
       }
 
       const template = templates[key];
-      const value = await window.customUI.computeTemplate(
+      const value = window.customUI.computeTemplate(
         template,
         hass,
         states,
@@ -68,7 +68,7 @@ window.customUI = {
     };
   },
 
-  // Install a hook to update the states with template attributes (content-hash skip + counters)
+  // Install a hook to update the states with template attributes
   installTemplateAttributesHook() {
     customElements.whenDefined("home-assistant").then(() => {
       const homeAssistant = customElements.get("home-assistant");
@@ -76,72 +76,62 @@ window.customUI = {
 
       const originalUpdate = homeAssistant.prototype._updateHass;
 
-      homeAssistant.prototype._updateHass = new Proxy(originalUpdate, {
-        async apply(target, thisArg, args) {
-          const obj = args[0];
-          const hass = thisArg.hass;
+      homeAssistant.prototype._updateHass = function update(obj) {
+        if (obj.states) {
+          // Templates may depend on any entity, so evaluate against merged states.
+          const previousStates = this.hass?.states || {};
+          const states = { ...previousStates, ...obj.states };
+          const hass = { ...this.hass, ...obj, states };
+          const updatedStates = { ...states };
+          const changedEntities = [];
+          let statesUpdated = false;
 
-          if (obj.states && hass?.states) {
+          for (const key of Object.keys(states)) {
+            const entity = states[key];
+            if (!entity.attributes?.templates) continue;
 
-            // === Micro-counter ===
-            let totalWithTemplates = 0;
-            let totalEvaluated = 0;
-            let totalSkipped = 0;
-            let evaluatedList = [];
-
-            for (const key of Object.keys(obj.states)) {
-              const entity = obj.states[key];
-              if (!entity.attributes?.templates) continue;
-
-              totalWithTemplates++;
-
-              // === Build ultra-light content hash ===
-              const templateKeys = Object.keys(entity.attributes.templates);
-
-              const attrHash = templateKeys
-                .map(k => `${k}:${entity.attributes[k]}`)
-                .join("|");
-
-              const untHash = templateKeys
-                .map(k => `${k}:${entity.untemplated_attributes?.[k]}`)
-                .join("|");
-
-              const currHash = `${entity.state}|${attrHash}|${untHash}`;
-              const prevHash = entity._customUiHash;
-
-              // === Skip if content identical ===
-              if (prevHash === currHash) {
-                totalSkipped++;
-                obj.states[key] = entity;
-                continue;
-              }
-
-              // === Evaluate templates ===
-              const newEntity =
-                await window.customUI.maybeApplyTemplateAttributes(
-                  hass,
-                  obj.states,
-                  entity
-                );
-
-              newEntity._customUiHash = currHash;
-
-              obj.states[key] = newEntity;
-              totalEvaluated++;
-              evaluatedList.push(entity.entity_id);
-            }
-
-            // Micro-counter logging: only when something was actually evaluated
-            if (window.customUI.debug && totalEvaluated > 0) {
-              console.log(
-                `[custom-ui] templates: ${totalWithTemplates} | evaluated: ${totalEvaluated} (${evaluatedList.join(", ")}) | skipped: ${totalSkipped}`
+            const newEntity = window.customUI.maybeApplyTemplateAttributes(
+              hass,
+              states,
+              entity
+            );
+            const templateKeys = Object.keys(entity.attributes.templates);
+            const previousEntity = previousStates[key];
+            const outputChanged = templateKeys.some(
+              templateKey =>
+                JSON.stringify(previousEntity?.attributes?.[templateKey]) !==
+                JSON.stringify(newEntity.attributes[templateKey])
+            );
+            const needsApply =
+              !entity.untemplated_attributes ||
+              templateKeys.some(
+                templateKey =>
+                  JSON.stringify(entity.attributes[templateKey]) !==
+                  JSON.stringify(newEntity.attributes[templateKey])
               );
+
+            if (needsApply) {
+              states[key] = newEntity;
+              updatedStates[key] = newEntity;
+              statesUpdated = true;
             }
+
+            if (outputChanged) changedEntities.push(entity.entity_id);
           }
 
-          return Reflect.apply(target, thisArg, args);
+          if (window.customUI.debug && changedEntities.length > 0) {
+            console.log(
+              `[custom-ui] template outputs changed: ${changedEntities.length} (${changedEntities.join(", ")})`
+            );
+          }
+
+          if (statesUpdated) {
+            obj = { ...obj, states: updatedStates };
+          }
         }
-      });
+
+        return originalUpdate.call(this, obj);
+      };
     });
   },
 
