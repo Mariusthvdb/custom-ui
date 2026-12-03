@@ -44,7 +44,7 @@ very compact customizations. Check the [examples](EXAMPLES.md) how.
 
 ### Manual Installation
 
-1. Download [custom-ui-2026.js](https://raw.githubusercontent.com/Mariusthvdb/custom-ui/master/custom-ui-2026.js) (raw file; for HA 2026.11+ — use `custom-ui.js` on older versions)
+1. Download [custom-ui-2026.js](https://raw.githubusercontent.com/Mariusthvdb/custom-ui/master/custom-ui-2026.js) (raw file; for HA 2026.1+ — use `custom-ui.js` on older versions)
 2. Place the file in your `config/www` folder or any subfolders.
 3. Include the card code in your `ui-lovelace-card.yaml`
 
@@ -68,20 +68,13 @@ Since Home Assistant 2026.11, HACS is built in as the Marketplace (Settings > Ma
 
    ```yaml
    resources:
-     - url: /local/community/custom-ui/custom-ui.js
+     - url: /local/community/custom-ui/custom-ui-2026.js
        type: module
    ```
 
 4. Refresh home-assistant.
 
-For Home Assistant 2026.11 and newer, use `custom-ui-2026.js` instead of `custom-ui.js`.
-Note: the Marketplace resource path (`/local/community/custom-ui/...`) always serves `custom-ui.js`, so install `custom-ui-2026.js` manually: download it and add 
-
-```
-   - url: /local/community/custom-ui/custom-ui-2026.js
-     type: module
-```
-to your dashboard resources.
+The Marketplace serves `custom-ui-2026.js` and requires HA 2026.1 or newer (see `hacs.json`); on older HA versions this repository is not listed in the Marketplace — install `custom-ui.js` manually as described above.
 
 ### Debug logging
 
