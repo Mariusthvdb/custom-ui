@@ -1,6 +1,6 @@
 {
   "name": "Custom-ui",
   "homeassistant": "2026.1.0",
-  "filename": "custom-ui-2026.js",
+  "filename": "custom-ui.js",
   "render_readme": true
 }

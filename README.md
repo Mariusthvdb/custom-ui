@@ -44,14 +44,14 @@ very compact customizations. Check the [examples](EXAMPLES.md) how.
 
 ### Manual Installation
 
-1. Download [custom-ui-2026.js](https://raw.githubusercontent.com/Mariusthvdb/custom-ui/master/custom-ui-2026.js) (raw file; for HA 2026.1+ — use `custom-ui.js` on older versions)
+1. Download [custom-ui.js](https://raw.githubusercontent.com/Mariusthvdb/custom-ui/master/custom-ui.js) (raw file; the 2026 build, for HA 2026.1+ — use `legacy/custom-ui.js` on older versions)
 2. Place the file in your `config/www` folder or any subfolders.
 3. Include the card code in your `ui-lovelace-card.yaml`
 
    ```yaml
    title: Home
    resources:
-     - url: /local/custom-ui-2026.js
+     - url: /local/custom-ui.js
        type: module
    ```
 or when using the UI, click 
@@ -68,17 +68,17 @@ Since Home Assistant 2026.11, HACS is built in as the Marketplace (Settings > Ma
 
    ```yaml
    resources:
-     - url: /local/community/custom-ui/custom-ui-2026.js
+     - url: /local/community/custom-ui/custom-ui.js
        type: module
    ```
 
 4. Refresh home-assistant.
 
-The Marketplace serves `custom-ui-2026.js` and requires HA 2026.1 or newer (see `hacs.json`); on older HA versions this repository is not listed in the Marketplace — install `custom-ui.js` manually as described above.
+The Marketplace serves `custom-ui.js` (the 2026 build) and requires HA 2026.1 or newer (see `hacs.json`); on older HA versions this repository is not listed in the Marketplace — install `legacy/custom-ui.js` manually as described above.
 
 ### Debug logging
 
-`custom-ui-2026.js` disables debug logs by default; the startup banner and warnings are still emitted. To see debug logs in a specific browser, enable the HA frontend debug toggle there: open your Home Assistant instance and go to **Settings → Tools → Debug** (URL path `/config/tools/debug`; see the [HA Tools docs](https://www.home-assistant.io/docs/tools/dev-tools/)) and turn on the request/response observation toggle. That sets `localStorage.debugConnection` in that browser only, which the resource reads on every update — no reload needed for subsequent update logs.
+`custom-ui.js` disables debug logs by default; the startup banner and warnings are still emitted. To see debug logs in a specific browser, enable the HA frontend debug toggle there: open your Home Assistant instance and go to **Settings → Tools → Debug** (URL path `/config/tools/debug`; see the [HA Tools docs](https://www.home-assistant.io/docs/tools/dev-tools/)) and turn on the request/response observation toggle. That sets `localStorage.debugConnection` in that browser only, which the resource reads on every update — no reload needed for subsequent update logs.
 
 With debug on you get `[custom-ui] hass: N | templates considered: X | evaluated: Y (...)` lines only when templates actually re-evaluate, and `icon_color` application lines. Each hook also emits a `hook installed` line if debug is enabled when it is installed; reload with debug already enabled to capture messages for previously installed hooks. Turn the toggle off to stop debug logs. (`_debugDefault: true` in the file forces debug logging on in every browser — only for development.)
 

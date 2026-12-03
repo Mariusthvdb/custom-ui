@@ -1,29 +1,42 @@
-// Define constants for the custom-ui component
+// === Meta ===
 const Name = "Custom-ui";
-const Version = "20240118";
+const Version = "20261203-b";
 const Description = "add attributes icon_color and templates";
 const Url = "https://github.com/Mariusthvdb/custom-ui";
 
-// Log information about the custom-ui component
 console.groupCollapsed(
   `%c ${Name} ${Version} is installed \n%c ${Description} `,
   "color: gold; font-weight: bold; background: black",
-  "color: white; font-weight: bold; background: steelblue"),
-console.log("Readme:",Url),
-console.groupEnd()
+  "color: white; font-weight: bold; background: steelblue"
+);
+console.log("Readme:", Url);
+console.groupEnd();
 
 // Define the custom-ui object and its methods
 window.customUI = {
-// Helper function to find an element either in shadowRoot or regular DOM
-  lightOrShadow: (elem, selector) =>
-    elem.shadowRoot
-      ? elem.shadowRoot.querySelector(selector)
-      : elem.querySelector(selector),
+  // Cache of compiled template functions, keyed by function body
+  _templateCache: new Map(),
 
-// Apply template attributes to an entity's attributes
-  async maybeApplyTemplateAttributes(hass, states, entity) {
+  // Debug logging follows this browser's own HA toggle (Settings > Tools > Debug
+  // writes the localStorage "debugConnection" key), so each browser debugs independently.
+  get debug() {
+    try { return !!localStorage.getItem("debugConnection"); } catch (e) { return false; }
+  },
+
+  // Helper function to find an element either in shadowRoot or regular DOM
+  lightOrShadow(elem, selector) {
+    const root = elem?.renderRoot ?? elem?.shadowRoot ?? elem;
+    return root?.querySelector(selector);
+  },
+
+  // Apply template attributes to an entity's attributes
+  maybeApplyTemplateAttributes(hass, states, entity) {
+    const templates = entity.attributes?.templates;
+    if (!templates) return entity;
+
     const newAttributes = {};
-    const templateKeys = Object.keys(entity.attributes.templates);
+    const templateKeys = Object.keys(templates);
+
     for (const key of templateKeys) {
       if (key === "state") {
         console.warn(
@@ -31,20 +44,24 @@ window.customUI = {
         );
         continue;
       }
-      const template = entity.attributes.templates[key];
-      const value = await window.customUI.computeTemplate(
+
+      const template = templates[key];
+      const value = window.customUI.computeTemplate(
         template,
         hass,
         states,
         entity,
         entity.attributes,
-        entity.untemplated_attributes?.[key] || entity.attributes[key],
-        entity.untemplated_state || entity.state
+        entity.untemplated_attributes?.[key] ?? entity.attributes[key],
+        entity.untemplated_state ?? entity.state
       );
-      if (value === null) continue;
-      newAttributes[key] = value;
+
+      if (value !== null) newAttributes[key] = value;
     }
-    const newEntity = {
+
+    if (!Object.keys(newAttributes).length) return entity;
+
+    return {
       ...entity,
       attributes: {
         ...entity.attributes,
@@ -52,159 +69,217 @@ window.customUI = {
       },
       untemplated_attributes: entity.untemplated_attributes ?? entity.attributes
     };
-    return newEntity;
   },
 
-// Install a hook to update the states with template attributes
+  // Install a hook to update the states with template attributes
   installTemplateAttributesHook() {
     customElements.whenDefined("home-assistant").then(() => {
       const homeAssistant = customElements.get("home-assistant");
       if (!homeAssistant?.prototype?._updateHass) return;
+
       const originalUpdate = homeAssistant.prototype._updateHass;
+
       homeAssistant.prototype._updateHass = function update(obj) {
-        const { hass } = this;
         if (obj.states) {
-          Object.keys(obj.states).forEach(async (key) => {
-            const entity = obj.states[key];
-            if (!entity.attributes.templates) {
-              return;
-            }
-            const newEntity =
-              await window.customUI.maybeApplyTemplateAttributes(
-                hass,
-                obj.states,
-                entity
+          // Templates may depend on any entity, so evaluate against merged states.
+          const previousStates = this.hass?.states || {};
+          const states = { ...previousStates, ...obj.states };
+          const hass = { ...this.hass, ...obj, states };
+          const updatedStates = { ...states };
+          const changedEntities = [];
+          let statesUpdated = false;
+
+          const templatedKeys = Object.keys(states).filter(
+            key => states[key].attributes?.templates
+          );
+
+          // First pass: evaluate every templated entity against the merged input states.
+          for (const key of templatedKeys) {
+            updatedStates[key] = window.customUI.maybeApplyTemplateAttributes(
+              hass,
+              states,
+              states[key]
+            );
+          }
+
+          // Second pass: re-evaluate against the first-pass results, so templates
+          // reading another entity's templated attribute don't depend on key order.
+          const firstPassHass = { ...hass, states: updatedStates };
+          for (const key of templatedKeys) {
+            updatedStates[key] = window.customUI.maybeApplyTemplateAttributes(
+              firstPassHass,
+              updatedStates,
+              updatedStates[key]
+            );
+          }
+
+          for (const key of templatedKeys) {
+            const entity = states[key];
+            const newEntity = updatedStates[key];
+            const templateKeys = Object.keys(entity.attributes.templates);
+            const previousEntity = previousStates[key];
+            const outputChanged = templateKeys.some(
+              templateKey =>
+                JSON.stringify(previousEntity?.attributes?.[templateKey]) !==
+                JSON.stringify(newEntity.attributes[templateKey])
+            );
+            const needsApply =
+              !entity.untemplated_attributes ||
+              templateKeys.some(
+                templateKey =>
+                  JSON.stringify(entity.attributes[templateKey]) !==
+                  JSON.stringify(newEntity.attributes[templateKey])
               );
-            if (hass.states && JSON.stringify(entity) !== JSON.stringify(hass.states[key])) {
-              obj.states[key] = newEntity;
-            } else if (JSON.stringify(entity) !== JSON.stringify(newEntity)) {
-              obj.states[key] = newEntity;
+
+            if (needsApply) {
+              states[key] = newEntity;
+              statesUpdated = true;
             }
-          });
+
+            if (outputChanged) changedEntities.push(entity.entity_id);
+          }
+
+          if (window.customUI.debug && changedEntities.length > 0) {
+            console.log(
+              `[custom-ui] template outputs changed: ${changedEntities.length} (${changedEntities.join(", ")})`
+            );
+          }
+
+          if (statesUpdated) {
+            obj = { ...obj, states: { ...states } };
+          }
         }
-        originalUpdate.call(this, obj);
+
+        return originalUpdate.call(this, obj);
       };
     });
   },
 
-// Install a hook to update the button card with custom styling
-  installButtonCardStylingHook() {
-    customElements.whenDefined("hui-button-card").then(() => {
-        const buttonCard = customElements.get("hui-button-card");
-        if (!buttonCard) return;
-        if (buttonCard.prototype?.updated) {
-            const originalUpdated = buttonCard.prototype.updated;
-            buttonCard.prototype.updated = function customUpdated(changedProps) {
-                if (!changedProps.has('_stateObj')) {
-                    return;
-                }
-                const { _stateObj } = this;
-                if (_stateObj.attributes?.icon_color) {
-                    this.style?.setProperty('--icon-primary-color', _stateObj.attributes.icon_color);
-                }
-                originalUpdated.call(this, changedProps);
-            }
-        }
-    });
-  },
-
-// Install a hook to update the entity card with custom styling
+  // Install a hook to update the entity card with custom styling
   installEntityCardStylingHook() {
     customElements.whenDefined("hui-entity-card").then(() => {
       const entityCard = customElements.get("hui-entity-card");
       if (!entityCard) return;
+
       if (entityCard.prototype?.updated) {
         const originalUpdated = entityCard.prototype.updated;
+
         entityCard.prototype.updated = function customUpdated(changedProps) {
-          if (
-            !changedProps.has('_config') ||
-            !changedProps.has('hass')
-          ) {
-            return;
+          if (!changedProps.has("_config") && !changedProps.has("hass")) {
+            return originalUpdated.call(this, changedProps);
           }
-          const { _config, hass } = this;
-          const entityId = _config?.entity;
-          const states = hass?.states;
-          const iconColor = states?.[entityId]?.attributes?.icon_color;
+
+          const entityId = this._config?.entity;
+          const iconColor = this.hass?.states?.[entityId]?.attributes?.icon_color;
+
           if (iconColor) {
-            this.style?.setProperty('--paper-item-icon-color', iconColor);
+            this.style?.setProperty("--state-icon-color", iconColor);
+          } else {
+            this.style?.removeProperty("--state-icon-color");
           }
-          originalUpdated.call(this, changedProps);
-        }
-      }
-    });
-  },
 
-// Install a hook to update the Tile card with custom styling
-  installTileCardStylingHook() {
-    customElements.whenDefined("hui-tile-card").then(() => {
-        const tileCard = customElements.get("hui-tile-card");
-        if (!tileCard) return;
-        if (tileCard.prototype?.updated) {
-            const originalUpdated = tileCard.prototype.updated;
-            tileCard.prototype.updated = function customUpdated(changedProps) {
-
-                if (
-                    !changedProps.has('_config') ||
-                    !changedProps.has('hass')
-                ) {
-                    return;
-                }
-                const { _config, hass } = this;
-                const entityId = _config?.entity;
-                const states = hass?.states;
-                const iconColor = states?.[entityId]?.attributes?.icon_color;
-
-                if (iconColor) {
-                    this.style?.setProperty('--icon-primary-color', iconColor);
-                }
-                originalUpdated.call(this, changedProps);
-            }
-        }
-    });
-  },
-
-// Install a hook to update the state badge with custom styling
-  installStateBadgeStylingHook() {
-    customElements.whenDefined("state-badge").then(() => {
-      const stateBadge = customElements.get("state-badge");
-      if (!stateBadge) return;
-      if (stateBadge.prototype?.updated) {
-        const originalUpdated = stateBadge.prototype.updated;
-        stateBadge.prototype.updated = function customUpdated(changedProps) {
-          if (!changedProps.has("stateObj")) return;
-          const { stateObj } = this;
-          if (
-            stateObj.attributes.icon_color &&
-            !stateObj.attributes.entity_picture
-          ) {
-            this.style.backgroundImage = "";
-            this._showIcon = true;
-            this._iconStyle = {
-              color: stateObj.attributes.icon_color
-            };
-          }
-          originalUpdated.call(this, changedProps);
+          return originalUpdated.call(this, changedProps);
         };
       }
     });
   },
 
-// Install the hooks for updating states, entity cards, and state badges
+  // Install a hook to update the button card with custom styling
+  installButtonCardStylingHook() {
+    customElements.whenDefined("hui-button-card").then(() => {
+      const buttonCard = customElements.get("hui-button-card");
+      if (!buttonCard) return;
+
+      if (buttonCard.prototype?.updated) {
+        const originalUpdated = buttonCard.prototype.updated;
+
+        buttonCard.prototype.updated = function customUpdated(changedProps) {
+          if (!changedProps.has("_stateObj")) {
+            return originalUpdated.call(this, changedProps);
+          }
+
+          const color = this._stateObj?.attributes?.icon_color;
+          if (color) {
+            this.style?.setProperty("--icon-primary-color", color);
+          }
+
+          return originalUpdated.call(this, changedProps);
+        };
+      }
+    });
+  },
+
+  // Install a hook to update the Tile card with custom styling
+  installTileCardStylingHook() {
+    customElements.whenDefined("hui-tile-card").then(() => {
+      const tileCard = customElements.get("hui-tile-card");
+      if (!tileCard) return;
+
+      if (tileCard.prototype?.updated) {
+        const originalUpdated = tileCard.prototype.updated;
+
+        tileCard.prototype.updated = function customUpdated(changedProps) {
+          if (!changedProps.has("hass")) {
+            return originalUpdated.call(this, changedProps);
+          }
+
+          const entityId = this._config?.entity;
+          const iconColor = this.hass?.states?.[entityId]?.attributes?.icon_color;
+
+          if (iconColor) {
+            const haCard = this.renderRoot?.querySelector("ha-card");
+            haCard?.style?.setProperty("--tile-color", iconColor, "important");
+          }
+
+          return originalUpdated.call(this, changedProps);
+        };
+      }
+    });
+  },
+
+  // Install a hook to update the state badge with custom styling
+  installStateBadgeStylingHook() {
+    customElements.whenDefined("state-badge").then(() => {
+      const stateBadge = customElements.get("state-badge");
+      if (!stateBadge) return;
+
+      if (stateBadge.prototype?.updated) {
+        const originalUpdated = stateBadge.prototype.updated;
+
+        stateBadge.prototype.updated = function customUpdated(changedProps) {
+          if (!changedProps.has("stateObj")) {
+            return originalUpdated.call(this, changedProps);
+          }
+
+          const color = this.stateObj?.attributes?.icon_color;
+          const hasPicture = !!this.stateObj?.attributes?.entity_picture;
+
+          if (color && !hasPicture) {
+            this.style.backgroundImage = "";
+            this._showIcon = true;
+            this._iconStyle = { color };
+          }
+
+          return originalUpdated.call(this, changedProps);
+        };
+      }
+    });
+  },
+
+  // Install all hooks
   installCustomHooks() {
-    window.customUI.installTemplateAttributesHook();
-    window.customUI.installButtonCardStylingHook();
-    window.customUI.installEntityCardStylingHook();
-    window.customUI.installTileCardStylingHook();
-    window.customUI.installStateBadgeStylingHook();
+    this.installTemplateAttributesHook();
+    this.installEntityCardStylingHook();
+    this.installButtonCardStylingHook();
+    this.installTileCardStylingHook();
+    this.installStateBadgeStylingHook();
   },
 
   async init() {
-// Check if initialization has already been done
-    if (window.customUI.initDone) return;
+    if (this.initDone) return;
 
-// Wait for the hass.states to be populated
-    const main = window.customUI.lightOrShadow(document, "home-assistant");
+    const main = this.lightOrShadow(document, "home-assistant");
+
     await new Promise((resolve) => {
       const intervalId = setInterval(() => {
         if (main?.hass?.states) {
@@ -214,11 +289,9 @@ window.customUI = {
       }, 100);
     });
 
-// Install the hooks and mark initialization as done
-    window.customUI.installCustomHooks();
-    window.customUI.initDone = true;
+    this.installCustomHooks();
+    this.initDone = true;
 
-// Push custom-ui information to a global list
     window.CUSTOM_UI_LIST = window.CUSTOM_UI_LIST || [];
     window.CUSTOM_UI_LIST.push({
       name: Name,
@@ -227,28 +300,26 @@ window.customUI = {
     });
   },
 
-// Evaluate a template expression
-  computeTemplate(
-    template,
-    hass,
-    entities,
-    entity,
-    attributes,
-    attribute,
-    state
-  ) {
+  // Evaluate a template expression (compiled functions are cached per template body)
+  computeTemplate(template, hass, entities, entity, attributes, attribute, state) {
     const functionBody =
       template.indexOf("return") >= 0 ? template : `return \`${template}\`;`;
+
     try {
-      return new Function(
-        "hass",
-        "entities",
-        "entity",
-        "attributes",
-        "attribute",
-        "state",
-        functionBody
-      )(hass, entities, entity, attributes, attribute, state);
+      let fn = this._templateCache.get(functionBody);
+      if (!fn) {
+        fn = new Function(
+          "hass",
+          "entities",
+          "entity",
+          "attributes",
+          "attribute",
+          "state",
+          functionBody
+        );
+        this._templateCache.set(functionBody, fn);
+      }
+      return fn(hass, entities, entity, attributes, attribute, state);
     } catch (e) {
       console.warn(`${e.name}: ${e.message} in custom-ui template ${functionBody}`);
       return null;
