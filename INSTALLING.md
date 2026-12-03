@@ -1,14 +1,14 @@
 # Other Installation
-Thw two main methods for installation is mentioned in the [README](README.md).
+The two main methods for installation are described in the [README](README.md).
 
 ## Downloading custom-ui
 1. Create a new folder under your resources folder (`/www`). Suggestion: `custom-ui`.
 2. Copy the [custom-ui-2026.js](custom-ui-2026.js) file to that folder (HA 2026.1+; use `custom-ui.js` on older versions).
 
 ## UI - The Modern way
-For the official docs on this see [Registering Resources](https://developers.home-assistant.io/docs/frontend/custom-ui/registering-resources)
+For the official docs on this, see [Registering Resources](https://developers.home-assistant.io/docs/frontend/custom-ui/registering-resources)
 
-Register these resources with the Lovelace interface. This is done by navigating to the Lovelace resources page by following below link:
+Register these resources with the Lovelace interface. This is done by navigating to the Lovelace resources page by following the link below:
 
 [![Open your Home Assistant instance and show your Lovelace resources.](https://my.home-assistant.io/badges/lovelace_resources.svg)](https://my.home-assistant.io/redirect/lovelace_resources/)
 
@@ -41,7 +41,7 @@ Click the top right Lovelace menu triple dots and Reload resources, or call serv
 
 ## Installation verification 
 Having finished the above procedure, you should check if everything went well, and the info screen
-reflect the newly adapted file as it should. See below:
+reflects the newly adapted file as it should. See below:
 
 In `/config/info`:
 
@@ -55,5 +55,5 @@ In Resources:
 
 <img width="1012" alt="listed-resources" src="https://user-images.githubusercontent.com/812265/163999777-81e62605-e698-47a2-a8a8-262b3da2f10e.png">
 
-If you don't see the above: repeat clearing your browser cache. Eventually it will show up (unless 
-there's an error somewhere, which you will see in inspector most likely).
+If you don't see the above: repeat clearing your browser cache. Eventually it will show up (unless
+there's an error somewhere, which you will most likely see in the browser inspector).

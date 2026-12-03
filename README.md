@@ -35,7 +35,7 @@ very compact customizations. Check the [examples](EXAMPLES.md) how.
 
 <img width="492" alt="icon-color" src="https://user-images.githubusercontent.com/33354141/168234088-ee5a5b11-0e68-49fd-b664-6e5a13c79fb0.png">
 
-**Did you know....**: custom-ui facilitates setting a [Jinja template on custom attributes](EXAMPLES.md#did-you-know) in core integrations that allow setting a custom attribute.
+**Did you know...**: custom-ui facilitates setting a [Jinja template on custom attributes](EXAMPLES.md#did-you-know) in core integrations that allow setting a custom attribute.
 
 --- 
 
@@ -96,7 +96,7 @@ For examples, see [EXAMPLES.md](EXAMPLES.md) in this repo.
 ## Learn core Home Assistant customization 
 It goes without saying that custom-ui is an extension of core Home Assistant functionality. As 
 such, you should understand what is documented on 
-[Homeassisant.io](https://www.home-assistant.io/docs/configuration/customizing-entities/) about the 
+[HomeAssistant.io](https://www.home-assistant.io/docs/configuration/customizing-entities/) about the
 subject. 
 
 Important to note, is that Home Assistant 
