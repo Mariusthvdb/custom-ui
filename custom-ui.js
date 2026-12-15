@@ -1,6 +1,6 @@
 // === Meta ===
 const Name = "Custom-ui";
-const Version = "20261215-a";
+const Version = "20261215-b";
 const Description = "add attributes icon_color, templates and media-source support";
 const Url = "https://github.com/Mariusthvdb/custom-ui";
 
@@ -43,6 +43,7 @@ window.customUI = {
   // a fetchable URL on its own: the file lives on the authenticated /media share, so
   // any consumer (HA media browser, picture card since 2025.8, UIX background spark)
   // must resolve and sign it first. The signed URL is short-lived, hence the cache.
+  // The signed URL (and its authSig) is never logged, not even with debug enabled.
   async resolveMediaSource(hass, uri) {
     const cached = this._mediaSourceCache.get(uri);
     if (cached && cached.expires > Date.now() + 5000) return cached;
@@ -54,7 +55,7 @@ window.customUI = {
 
     const entry = { url: result.url, expires: Date.now() + 30000 };
     this._mediaSourceCache.set(uri, entry);
-    if (this.debug) console.log(`[custom-ui] resolved ${uri} -> ${result.url}`);
+    if (this.debug) console.log(`[custom-ui] resolved ${uri} (${result.mime_type})`);
     return entry;
   },
 
