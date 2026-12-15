@@ -1,6 +1,6 @@
 // === Meta ===
 const Name = "Custom-ui";
-const Version = "20261215-b";
+const Version = "20261215-c";
 const Description = "add attributes icon_color, templates and media-source support";
 const Url = "https://github.com/Mariusthvdb/custom-ui";
 
@@ -46,14 +46,19 @@ window.customUI = {
   // The signed URL (and its authSig) is never logged, not even with debug enabled.
   async resolveMediaSource(hass, uri) {
     const cached = this._mediaSourceCache.get(uri);
-    if (cached && cached.expires > Date.now() + 5000) return cached;
+    // Refresh a little before the signature actually expires.
+    if (cached && cached.expires > Date.now() + 30000) return cached;
 
     const result = await hass.callWS({
       type: "media_source/resolve_media",
       media_content_id: uri,
     });
 
-    const entry = { url: result.url, expires: Date.now() + 30000 };
+    // HA signs media content URLs for 24 hours (CONTENT_AUTH_EXPIRY_TIME in
+    // components/media_player/const.py), so cache the signed URL for 23 hours.
+    // Re-signing more often would change the attribute value and make the
+    // browser reload the image on every state update.
+    const entry = { url: result.url, expires: Date.now() + 23 * 60 * 60 * 1000 };
     this._mediaSourceCache.set(uri, entry);
     if (this.debug) console.log(`[custom-ui] resolved ${uri} (${result.mime_type})`);
     return entry;
