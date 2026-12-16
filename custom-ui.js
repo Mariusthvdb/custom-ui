@@ -211,13 +211,13 @@ window.customUI = {
                 JSON.stringify(previousEntity?.attributes?.[templateKey]) !==
                 JSON.stringify(newEntity.attributes[templateKey])
             );
-            const needsApply =
-              !entity.untemplated_attributes ||
-              templateKeys.some(
-                templateKey =>
-                  JSON.stringify(entity.attributes[templateKey]) !==
-                  JSON.stringify(newEntity.attributes[templateKey])
-              );
+            // Only emit a new states object when a computed attribute
+            // actually changed, so steady-state updates stay a no-op.
+            const needsApply = templateKeys.some(
+              templateKey =>
+                JSON.stringify(entity.attributes[templateKey]) !==
+                JSON.stringify(newEntity.attributes[templateKey])
+            );
 
             if (needsApply) {
               states[key] = newEntity;
