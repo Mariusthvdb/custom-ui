@@ -1,7 +1,7 @@
 // === Meta ===
 const Name = "Custom-ui";
-const Version = "20261203-b";
-const Description = "add attributes icon_color and templates";
+const Version = "20261215-c";
+const Description = "add attributes icon_color, templates and media-source support";
 const Url = "https://github.com/Mariusthvdb/custom-ui";
 
 console.groupCollapsed(
@@ -17,6 +17,15 @@ window.customUI = {
   // Cache of compiled template functions, keyed by function body
   _templateCache: new Map(),
 
+  // Cache of resolved media-source URIs, keyed by URI, holding the signed URL
+  // and the moment its authSig expires.
+  _mediaSourceCache: new Map(),
+
+  // Reference to the home-assistant element hosting the hass object, updated on
+  // every _updateHass call. Needed to force a template re-evaluation after an
+  // asynchronous media-source resolution completes.
+  _hassHost: null,
+
   // Debug logging follows this browser's own HA toggle (Settings > Tools > Debug
   // writes the localStorage "debugConnection" key), so each browser debugs independently.
   get debug() {
@@ -27,6 +36,59 @@ window.customUI = {
   lightOrShadow(elem, selector) {
     const root = elem?.renderRoot ?? elem?.shadowRoot ?? elem;
     return root?.querySelector(selector);
+  },
+
+  // Resolve a media-source:// URI to a signed /media/...?authSig=... URL using the
+  // HA WebSocket "media_source/resolve_media" command. A media-source:// URI is not
+  // a fetchable URL on its own: the file lives on the authenticated /media share, so
+  // any consumer (HA media browser, picture card since 2025.8, UIX background spark)
+  // must resolve and sign it first. The signed URL is short-lived, hence the cache.
+  // The signed URL (and its authSig) is never logged, not even with debug enabled.
+  async resolveMediaSource(hass, uri) {
+    const cached = this._mediaSourceCache.get(uri);
+    // Refresh a little before the signature actually expires.
+    if (cached && cached.expires > Date.now() + 30000) return cached;
+
+    const result = await hass.callWS({
+      type: "media_source/resolve_media",
+      media_content_id: uri,
+    });
+
+    // HA signs media content URLs for 24 hours (CONTENT_AUTH_EXPIRY_TIME in
+    // components/media_player/const.py), so cache the signed URL for 23 hours.
+    // Re-signing more often would change the attribute value and make the
+    // browser reload the image on every state update.
+    const entry = { url: result.url, expires: Date.now() + 23 * 60 * 60 * 1000 };
+    this._mediaSourceCache.set(uri, entry);
+    if (this.debug) console.log(`[custom-ui] resolved ${uri} (${result.mime_type})`);
+    return entry;
+  },
+
+  // If a template returns a media-source:// string, substitute the signed URL.
+  // Returns the cached URL when available (even a stale one while a refresh is in
+  // flight, to avoid flicker) and triggers a state re-apply once resolution
+  // completes. Any other value passes through unchanged.
+  maybeResolveMediaSource(value, hass) {
+    if (typeof value !== "string" || !value.startsWith("media-source://")) {
+      return value;
+    }
+
+    const cached = this._mediaSourceCache.get(value);
+    if (cached && cached.expires > Date.now()) return cached.url;
+
+    this.resolveMediaSource(hass, value)
+      .then(() => {
+        const host = this._hassHost;
+        // Force a re-evaluation of the templates now that the cache is warm.
+        if (host?._updateHass && host.hass?.states) {
+          host._updateHass({ states: { ...host.hass.states } });
+        }
+      })
+      .catch((e) => {
+        console.warn(`[custom-ui] could not resolve media-source ${value}: ${e.message}`);
+      });
+
+    return cached ? cached.url : null;
   },
 
   // Apply template attributes to an entity's attributes
@@ -56,7 +118,10 @@ window.customUI = {
         entity.untemplated_state ?? entity.state
       );
 
-      if (value !== null) newAttributes[key] = value;
+      if (value !== null) {
+        const resolved = window.customUI.maybeResolveMediaSource(value, hass);
+        if (resolved !== null) newAttributes[key] = resolved;
+      }
     }
 
     if (!Object.keys(newAttributes).length) return entity;
@@ -80,6 +145,10 @@ window.customUI = {
       const originalUpdate = homeAssistant.prototype._updateHass;
 
       homeAssistant.prototype._updateHass = function update(obj) {
+        // Keep a reference to the host so asynchronous media-source resolutions
+        // can force a template re-evaluation once the signed URL is known.
+        window.customUI._hassHost = this;
+
         if (obj.states) {
           // Templates may depend on any entity, so evaluate against merged states.
           const previousStates = this.hass?.states || {};
