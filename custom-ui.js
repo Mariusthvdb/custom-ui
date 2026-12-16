@@ -25,6 +25,10 @@ window.customUI = {
   // WebSocket request and one re-apply callback at a time.
   _mediaSourcePending: new Map(),
 
+  // Last signed URL actually applied per media-source URI, used to only
+  // force a template re-evaluation when the resolved value changed.
+  _mediaSourceApplied: new Map(),
+
   // Reference to the home-assistant element hosting the hass object, updated on
   // every _updateHass call. Needed to force a template re-evaluation after an
   // asynchronous media-source resolution completes.
@@ -84,9 +88,14 @@ window.customUI = {
       const pending = this.resolveMediaSource(hass, value)
         .then(() => {
           const host = this._hassHost;
-          // Force a re-evaluation of the templates now that the cache is warm.
-          if (host?._updateHass && host.hass?.states) {
-            host._updateHass({ states: { ...host.hass.states } });
+          const nowUrl = this._mediaSourceCache.get(value)?.url;
+          // Only force a template re-evaluation when the resolved URL actually
+          // changed, to avoid update loops.
+          if (nowUrl && nowUrl !== this._mediaSourceApplied.get(value)) {
+            this._mediaSourceApplied.set(value, nowUrl);
+            if (host?._updateHass && host.hass?.states) {
+              host._updateHass({ states: { ...host.hass.states } });
+            }
           }
         })
         .catch((e) => {
