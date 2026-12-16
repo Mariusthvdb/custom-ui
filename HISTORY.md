@@ -98,8 +98,10 @@ the signed URL into the attribute, and re-applies the templates once resolution 
 - Signed URLs are cached for 23 hours (Home Assistant signs media URLs for 24 hours), so images do
   not reload on every state update.
 - Signed URLs and their `authSig` are never written to the debug log.
-- Security: files in the `/media` share are only available to people who are logged in to Home
-  Assistant, unlike files in the `www` folder, which are served without a login
+- Security: Home Assistant serves the `www` folder at `/local/` **without a login** — anyone who
+  can reach your Home Assistant and knows or guesses a filename can download the file. Files in the
+  `/media` share, in contrast, are only available to logged-in users and are exposed through
+  short-lived signed URLs
   ([HA docs: Local media](https://www.home-assistant.io/integrations/media_source/#local-media)).
   Prefer `media-source://media_source/local/...` over `/local/...` for anything that should not be
   publicly accessible.
