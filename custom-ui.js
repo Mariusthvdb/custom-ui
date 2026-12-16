@@ -21,6 +21,10 @@ window.customUI = {
   // and the moment its authSig expires.
   _mediaSourceCache: new Map(),
 
+  // In-flight media-source resolutions, keyed by URI, so each URI has only one
+  // WebSocket request and one re-apply callback at a time.
+  _mediaSourcePending: new Map(),
+
   // Reference to the home-assistant element hosting the hass object, updated on
   // every _updateHass call. Needed to force a template re-evaluation after an
   // asynchronous media-source resolution completes.
@@ -76,17 +80,23 @@ window.customUI = {
     const cached = this._mediaSourceCache.get(value);
     if (cached && cached.expires > Date.now()) return cached.url;
 
-    this.resolveMediaSource(hass, value)
-      .then(() => {
-        const host = this._hassHost;
-        // Force a re-evaluation of the templates now that the cache is warm.
-        if (host?._updateHass && host.hass?.states) {
-          host._updateHass({ states: { ...host.hass.states } });
-        }
-      })
-      .catch((e) => {
-        console.warn(`[custom-ui] could not resolve media-source ${value}: ${e.message}`);
-      });
+    if (!this._mediaSourcePending.has(value)) {
+      const pending = this.resolveMediaSource(hass, value)
+        .then(() => {
+          const host = this._hassHost;
+          // Force a re-evaluation of the templates now that the cache is warm.
+          if (host?._updateHass && host.hass?.states) {
+            host._updateHass({ states: { ...host.hass.states } });
+          }
+        })
+        .catch((e) => {
+          console.warn(`[custom-ui] could not resolve media-source ${value}: ${e.message}`);
+        })
+        .finally(() => {
+          this._mediaSourcePending.delete(value);
+        });
+      this._mediaSourcePending.set(value, pending);
+    }
 
     return cached ? cached.url : null;
   },
