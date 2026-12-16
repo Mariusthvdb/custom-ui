@@ -137,7 +137,16 @@ homeassistant:
 ##########################################################################################
 
   customize_glob:
-    
+
+    person:
+      templates:
+        # resolve media-source available per 20261216-beta
+        entity_picture: >
+          var id = entity.entity_id.split('.')[1];
+          var path = 'media-source://media_source/local/images/familie/';
+          return state === 'not_home' || state === 'unknown'
+          ? path + id + '_not_home.png' : path + id + '.jpg';
+
     light.hue_ambiance_spot_*:
       icon: mdi:spotlight-beam
     
