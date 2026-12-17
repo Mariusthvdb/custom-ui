@@ -1,6 +1,6 @@
 // === Meta ===
 const Name = "Custom-ui";
-const Version = "20261216-beta3";
+const Version = "20261216-beta4";
 const Description = "add attributes icon_color, templates and media-source support";
 const Url = "https://github.com/Mariusthvdb/custom-ui";
 
@@ -29,6 +29,10 @@ window.customUI = {
   // force a template re-evaluation when the resolved value changed.
   _mediaSourceApplied: new Map(),
 
+  // One-time flag for the unstable-template warning, so it is logged once per browser
+  // session instead of on every state update.
+  _mediaSourceChurnWarned: false,
+
   // Reference to the home-assistant element hosting the hass object, updated on
   // every _updateHass call. Needed to force a template re-evaluation after an
   // asynchronous media-source resolution completes.
@@ -36,6 +40,10 @@ window.customUI = {
 
   // Debug logging follows this browser's own HA toggle (Settings > Tools > Debug
   // writes the localStorage "debugConnection" key), so each browser debugs independently.
+  // Note: with that HA toggle on, HA itself logs every WebSocket frame ("Sent #N" /
+  // "Received #N"). On busy views (persons, device trackers) that floods the console
+  // independently of custom-ui — that is HA's logging, not a custom-ui loop. Leave
+  // the toggle off unless debugging.
   get debug() {
     try { return !!localStorage.getItem("debugConnection"); } catch (e) { return false; }
   },
@@ -68,6 +76,22 @@ window.customUI = {
     // browser reload the image on every state update.
     const entry = { url: result.url, expires: Date.now() + 23 * 60 * 60 * 1000 };
     this._mediaSourceCache.set(uri, entry);
+    // The cache is keyed by the exact string a template returned, so a template that
+    // embeds a changing value (state, timestamp, ...) yields a new key — and therefore
+    // one resolve_media WebSocket call — on every state update. Cap the cache and warn
+    // once, so a misbehaving template is visible instead of silently flooding the WS log.
+    if (this._mediaSourceCache.size > 500) {
+      if (!this._mediaSourceChurnWarned) {
+        this._mediaSourceChurnWarned = true;
+        console.warn(
+          "[custom-ui] over 500 distinct media-source URIs resolved; a template that " +
+          "returns a different URI on every update re-resolves each time — return a " +
+          "constant media-source:// URI per attribute"
+        );
+      }
+      const oldest = this._mediaSourceCache.keys().next().value;
+      this._mediaSourceCache.delete(oldest);
+    }
     if (this.debug) console.log(`[custom-ui] resolved ${uri} (${result.mime_type})`);
     return entry;
   },
