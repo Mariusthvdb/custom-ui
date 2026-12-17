@@ -105,3 +105,27 @@ the signed URL into the attribute, and re-applies the templates once resolution 
   ([HA docs: Local media](https://www.home-assistant.io/integrations/media_source/#local-media)).
   Prefer `media-source://media_source/local/...` over `/local/...` for anything that should not be
   publicly accessible.
+
+## 2026-12-16/17 — beta 20261217-beta4: resolution hardening
+
+- In-flight `media_source/resolve_media` calls are deduplicated per URI, and the state re-apply
+  after an asynchronous resolution only fires when the signed URL actually changed, so a
+  resolution can never loop.
+- A new states object is only emitted when a computed template attribute actually changed, so
+  steady-state updates stay a no-op.
+- The signed-URL cache is capped (oldest entry evicted past 500) with a one-time warning when a
+  template keeps producing new `media-source://` URIs: the cache is keyed by the exact returned
+  string, so a template embedding a changing value would otherwise send one WebSocket resolve
+  per state update.
+- Failed resolutions are negatively cached for 5 minutes per URI, so a broken
+  `media-source://` URI is not re-requested on every state update (bounded to 200 entries).
+
+### Note on HA debug-mode logging
+
+With HA debug mode on (Settings > Tools > Debug, the `debugConnection` localStorage key), the HA
+frontend logs every WebSocket frame it sends and receives (`Sent #N` / `Received #N`). On busy
+views — e.g. the persons view with frequently updating device trackers — this floods the console
+with thousands of lines. That logging is HA's own and independent of custom-ui: clearing templates
+does not change it. custom-ui sends at most one `media_source/resolve_media` call per distinct
+URI per 23 hours and never logs signed URLs or their `authSig`. Leave the debug toggle off unless
+actively debugging; when you need it, filter the console (e.g. on `resolve_media`).

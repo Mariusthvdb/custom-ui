@@ -1,6 +1,6 @@
 // === Meta ===
 const Name = "Custom-ui";
-const Version = "20261216-beta2";
+const Version = "20261217-beta4";
 const Description = "add attributes icon_color, templates and media-source support";
 const Url = "https://github.com/Mariusthvdb/custom-ui";
 
@@ -25,6 +25,19 @@ window.customUI = {
   // WebSocket request and one re-apply callback at a time.
   _mediaSourcePending: new Map(),
 
+  // Last signed URL actually applied per media-source URI, used to only
+  // force a template re-evaluation when the resolved value changed.
+  _mediaSourceApplied: new Map(),
+
+  // One-time flag for the unstable-template warning, so it is logged once per browser
+  // session instead of on every state update.
+  _mediaSourceChurnWarned: false,
+
+  // URIs whose last resolution failed, mapped to the timestamp before which no new
+  // resolve_media request is sent. Without this, a broken media-source URI would be
+  // re-requested on every single state update.
+  _mediaSourceRetryNotBefore: new Map(),
+
   // Reference to the home-assistant element hosting the hass object, updated on
   // every _updateHass call. Needed to force a template re-evaluation after an
   // asynchronous media-source resolution completes.
@@ -32,6 +45,10 @@ window.customUI = {
 
   // Debug logging follows this browser's own HA toggle (Settings > Tools > Debug
   // writes the localStorage "debugConnection" key), so each browser debugs independently.
+  // Note: with that HA toggle on, HA itself logs every WebSocket frame ("Sent #N" /
+  // "Received #N"). On busy views (persons, device trackers) that floods the console
+  // independently of custom-ui — that is HA's logging, not a custom-ui loop. Leave
+  // the toggle off unless debugging.
   get debug() {
     try { return !!localStorage.getItem("debugConnection"); } catch (e) { return false; }
   },
@@ -64,6 +81,22 @@ window.customUI = {
     // browser reload the image on every state update.
     const entry = { url: result.url, expires: Date.now() + 23 * 60 * 60 * 1000 };
     this._mediaSourceCache.set(uri, entry);
+    // The cache is keyed by the exact string a template returned, so a template that
+    // embeds a changing value (state, timestamp, ...) yields a new key — and therefore
+    // one resolve_media WebSocket call — on every state update. Cap the cache and warn
+    // once, so a misbehaving template is visible instead of silently flooding the WS log.
+    if (this._mediaSourceCache.size > 500) {
+      if (!this._mediaSourceChurnWarned) {
+        this._mediaSourceChurnWarned = true;
+        console.warn(
+          "[custom-ui] over 500 distinct media-source URIs resolved; a template that " +
+          "returns a different URI on every update re-resolves each time — return a " +
+          "constant media-source:// URI per attribute"
+        );
+      }
+      const oldest = this._mediaSourceCache.keys().next().value;
+      this._mediaSourceCache.delete(oldest);
+    }
     if (this.debug) console.log(`[custom-ui] resolved ${uri} (${result.mime_type})`);
     return entry;
   },
@@ -80,16 +113,37 @@ window.customUI = {
     const cached = this._mediaSourceCache.get(value);
     if (cached && cached.expires > Date.now()) return cached.url;
 
+    const notBefore = this._mediaSourceRetryNotBefore.get(value);
+    if (notBefore) {
+      if (Date.now() < notBefore) return cached ? cached.url : null;
+      this._mediaSourceRetryNotBefore.delete(value);
+    }
+
     if (!this._mediaSourcePending.has(value)) {
       const pending = this.resolveMediaSource(hass, value)
         .then(() => {
+          this._mediaSourceRetryNotBefore.delete(value);
           const host = this._hassHost;
-          // Force a re-evaluation of the templates now that the cache is warm.
-          if (host?._updateHass && host.hass?.states) {
-            host._updateHass({ states: { ...host.hass.states } });
+          const nowUrl = this._mediaSourceCache.get(value)?.url;
+          // Only force a template re-evaluation when the resolved URL actually
+          // changed, to avoid update loops.
+          if (nowUrl && nowUrl !== this._mediaSourceApplied.get(value)) {
+            this._mediaSourceApplied.set(value, nowUrl);
+            if (host?._updateHass && host.hass?.states) {
+              host._updateHass({ states: { ...host.hass.states } });
+            }
           }
         })
         .catch((e) => {
+          // Negative cache: do not re-request a failing URI on every state update;
+          // retry at most once per 5 minutes. Bounded so many broken URIs cannot
+          // grow the map without limit.
+          this._mediaSourceRetryNotBefore.set(value, Date.now() + 5 * 60 * 1000);
+          while (this._mediaSourceRetryNotBefore.size > 200) {
+            this._mediaSourceRetryNotBefore.delete(
+              this._mediaSourceRetryNotBefore.keys().next().value
+            );
+          }
           console.warn(`[custom-ui] could not resolve media-source ${value}: ${e.message}`);
         })
         .finally(() => {
@@ -202,16 +256,25 @@ window.customUI = {
                 JSON.stringify(previousEntity?.attributes?.[templateKey]) !==
                 JSON.stringify(newEntity.attributes[templateKey])
             );
-            const needsApply =
-              !entity.untemplated_attributes ||
-              templateKeys.some(
-                templateKey =>
-                  JSON.stringify(entity.attributes[templateKey]) !==
-                  JSON.stringify(newEntity.attributes[templateKey])
-              );
+            // Emit a new state object only when the templated output differs from
+            // the previously APPLIED value (previousStates holds the already-templated
+            // entity). Comparing against the raw input would always differ for a
+            // resolved media-source URL, re-emitting a new object on every update —
+            // and each new object identity re-renders cards, making picture cards
+            // re-resolve media-source:// over the WebSocket every time (log flood).
+            const needsApply = templateKeys.some(
+              templateKey =>
+                JSON.stringify(previousEntity?.attributes?.[templateKey]) !==
+                JSON.stringify(newEntity.attributes[templateKey])
+            );
 
             if (needsApply) {
               states[key] = newEntity;
+              statesUpdated = true;
+            } else if (previousEntity && states[key] !== previousEntity) {
+              // Output unchanged: keep the previously applied object so its identity
+              // — and with it card re-renders — stays stable across updates.
+              states[key] = previousEntity;
               statesUpdated = true;
             }
 
