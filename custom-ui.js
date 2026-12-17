@@ -256,16 +256,25 @@ window.customUI = {
                 JSON.stringify(previousEntity?.attributes?.[templateKey]) !==
                 JSON.stringify(newEntity.attributes[templateKey])
             );
-            // Only emit a new states object when a computed attribute
-            // actually changed, so steady-state updates stay a no-op.
+            // Emit a new state object only when the templated output differs from
+            // the previously APPLIED value (previousStates holds the already-templated
+            // entity). Comparing against the raw input would always differ for a
+            // resolved media-source URL, re-emitting a new object on every update —
+            // and each new object identity re-renders cards, making picture cards
+            // re-resolve media-source:// over the WebSocket every time (log flood).
             const needsApply = templateKeys.some(
               templateKey =>
-                JSON.stringify(entity.attributes[templateKey]) !==
+                JSON.stringify(previousEntity?.attributes?.[templateKey]) !==
                 JSON.stringify(newEntity.attributes[templateKey])
             );
 
             if (needsApply) {
               states[key] = newEntity;
+              statesUpdated = true;
+            } else if (previousEntity && states[key] !== previousEntity) {
+              // Output unchanged: keep the previously applied object so its identity
+              // — and with it card re-renders — stays stable across updates.
+              states[key] = previousEntity;
               statesUpdated = true;
             }
 
