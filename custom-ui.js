@@ -1,6 +1,6 @@
 // === Meta ===
 const Name = "Custom-ui";
-const Version = "20261216-beta4";
+const Version = "20261217-beta4";
 const Description = "add attributes icon_color, templates and media-source support";
 const Url = "https://github.com/Mariusthvdb/custom-ui";
 
@@ -32,6 +32,11 @@ window.customUI = {
   // One-time flag for the unstable-template warning, so it is logged once per browser
   // session instead of on every state update.
   _mediaSourceChurnWarned: false,
+
+  // URIs whose last resolution failed, mapped to the timestamp before which no new
+  // resolve_media request is sent. Without this, a broken media-source URI would be
+  // re-requested on every single state update.
+  _mediaSourceRetryNotBefore: new Map(),
 
   // Reference to the home-assistant element hosting the hass object, updated on
   // every _updateHass call. Needed to force a template re-evaluation after an
@@ -108,9 +113,16 @@ window.customUI = {
     const cached = this._mediaSourceCache.get(value);
     if (cached && cached.expires > Date.now()) return cached.url;
 
+    const notBefore = this._mediaSourceRetryNotBefore.get(value);
+    if (notBefore) {
+      if (Date.now() < notBefore) return cached ? cached.url : null;
+      this._mediaSourceRetryNotBefore.delete(value);
+    }
+
     if (!this._mediaSourcePending.has(value)) {
       const pending = this.resolveMediaSource(hass, value)
         .then(() => {
+          this._mediaSourceRetryNotBefore.delete(value);
           const host = this._hassHost;
           const nowUrl = this._mediaSourceCache.get(value)?.url;
           // Only force a template re-evaluation when the resolved URL actually
@@ -123,6 +135,15 @@ window.customUI = {
           }
         })
         .catch((e) => {
+          // Negative cache: do not re-request a failing URI on every state update;
+          // retry at most once per 5 minutes. Bounded so many broken URIs cannot
+          // grow the map without limit.
+          this._mediaSourceRetryNotBefore.set(value, Date.now() + 5 * 60 * 1000);
+          while (this._mediaSourceRetryNotBefore.size > 200) {
+            this._mediaSourceRetryNotBefore.delete(
+              this._mediaSourceRetryNotBefore.keys().next().value
+            );
+          }
           console.warn(`[custom-ui] could not resolve media-source ${value}: ${e.message}`);
         })
         .finally(() => {

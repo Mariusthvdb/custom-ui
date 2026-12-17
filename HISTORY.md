@@ -106,7 +106,7 @@ the signed URL into the attribute, and re-applies the templates once resolution 
   Prefer `media-source://media_source/local/...` over `/local/...` for anything that should not be
   publicly accessible.
 
-## 2026-12-16 — beta 20261216-beta3/beta4: resolution hardening
+## 2026-12-16/17 — beta 20261217-beta4: resolution hardening
 
 - In-flight `media_source/resolve_media` calls are deduplicated per URI, and the state re-apply
   after an asynchronous resolution only fires when the signed URL actually changed, so a
@@ -117,6 +117,8 @@ the signed URL into the attribute, and re-applies the templates once resolution 
   template keeps producing new `media-source://` URIs: the cache is keyed by the exact returned
   string, so a template embedding a changing value would otherwise send one WebSocket resolve
   per state update.
+- Failed resolutions are negatively cached for 5 minutes per URI, so a broken
+  `media-source://` URI is not re-requested on every state update (bounded to 200 entries).
 
 ### Note on HA debug-mode logging
 
