@@ -1,6 +1,6 @@
 // === Meta ===
 const Name = "Custom-ui";
-const Version = "20261217-beta4";
+const Version = "20261217-beta5";
 const Description = "add attributes icon_color, templates and media-source support";
 const Url = "https://github.com/Mariusthvdb/custom-ui";
 
@@ -408,6 +408,43 @@ window.customUI = {
     });
   },
 
+  // Redact media signatures (authSig=... / signature=...) in a rendered DOM tree,
+  // piercing shadow roots. Used to keep signed media URLs readable in dev tools
+  // without leaking the signature.
+  redactSignaturesInTree(node) {
+    if (
+      node.nodeType === 3 &&
+      typeof node.nodeValue === "string" &&
+      (node.nodeValue.includes("authSig=") || node.nodeValue.includes("signature="))
+    ) {
+      node.nodeValue = node.nodeValue.replace(
+        /([?;])(authSig|signature)=[^;\s"']+/g,
+        "$1$2=…"
+      );
+    }
+    if (node.shadowRoot) this.redactSignaturesInTree(node.shadowRoot);
+    const children = node.childNodes || [];
+    for (let i = 0; i < children.length; i++) this.redactSignaturesInTree(children[i]);
+  },
+
+  // Install a hook on the Developer Tools > States page: redact media signatures in the
+  // attributes column only. hass.states is untouched, so cards and more-info keep the full URL.
+  installStatesPageHook() {
+    customElements.whenDefined("ha-developer-tools-states").then(() => {
+      const statesPage = customElements.get("ha-developer-tools-states");
+      if (!statesPage?.prototype?.updated) return;
+
+      const originalUpdated = statesPage.prototype.updated;
+
+      statesPage.prototype.updated = function customUpdated(changedProps) {
+        const result = originalUpdated.call(this, changedProps);
+        const root = this.renderRoot ?? this.shadowRoot;
+        if (root) window.customUI.redactSignaturesInTree(root);
+        return result;
+      };
+    });
+  },
+
   // Install all hooks
   installCustomHooks() {
     this.installTemplateAttributesHook();
@@ -415,6 +452,7 @@ window.customUI = {
     this.installButtonCardStylingHook();
     this.installTileCardStylingHook();
     this.installStateBadgeStylingHook();
+    this.installStatesPageHook();
   },
 
   async init() {
