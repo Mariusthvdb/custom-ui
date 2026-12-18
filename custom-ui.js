@@ -1,6 +1,6 @@
 // === Meta ===
 const Name = "Custom-ui";
-const Version = "20261217-beta4";
+const Version = "20261217-beta5-e";
 const Description = "add attributes icon_color, templates and media-source support";
 const Url = "https://github.com/Mariusthvdb/custom-ui";
 
@@ -408,6 +408,101 @@ window.customUI = {
     });
   },
 
+  // Redact media signatures (authSig=... / signature=...) in a rendered DOM tree,
+  // piercing shadow roots. Used to keep signed media URLs readable in dev tools
+  // without leaking the signature.
+  redactSignaturesInTree(node) {
+    let count = 0;
+    if (
+      node.nodeType === 3 &&
+      typeof node.nodeValue === "string" &&
+      (node.nodeValue.includes("authSig=") || node.nodeValue.includes("signature="))
+    ) {
+      const redacted = node.nodeValue.replace(
+        /([?;])(authSig|signature)=[^;&\s"']+/g,
+        "$1$2=…"
+      );
+      if (redacted !== node.nodeValue) {
+        node.nodeValue = redacted;
+        count++;
+      }
+    }
+    if (node.shadowRoot) count += this.redactSignaturesInTree(node.shadowRoot);
+    const children = node.childNodes || [];
+    for (let i = 0; i < children.length; i++) count += this.redactSignaturesInTree(children[i]);
+    return count;
+  },
+
+  // Redact media signatures in the Developer Tools pages' rendered DOM (states page is
+  // /config/tools/state on current HA, /developer-tools/states on older). Uses a
+  // MutationObserver so it works regardless of the page's element tag and no matter
+  // when rows render; shadow roots are watched too. hass.states is untouched, so
+  // cards and more-info keep the full signed URL.
+  installStatesPageHook() {
+    const onDevTools = () =>
+      location.pathname.includes("/config/tools") ||
+      location.pathname.includes("/developer-tools");
+    const observedRoots = new WeakSet();
+    let observer;
+    const watchShadowRoots = (node) => {
+      if (node.shadowRoot && !observedRoots.has(node.shadowRoot)) {
+        observedRoots.add(node.shadowRoot);
+        observer.observe(node.shadowRoot, { childList: true, subtree: true, characterData: true });
+      }
+      const kids = node.childNodes || [];
+      for (let i = 0; i < kids.length; i++) watchShadowRoots(kids[i]);
+    };
+    const scan = (root) => {
+      const n = window.customUI.redactSignaturesInTree(root);
+      if (window.customUI.debug && n > 0) {
+        console.log(`[custom-ui] redacted ${n} media signature(s) in dev tools view`);
+      }
+    };
+    observer = new MutationObserver((muts) => {
+      if (!onDevTools()) return;
+      for (const m of muts) {
+        if (m.type === "characterData") {
+          scan(m.target);
+        }
+        if (m.addedNodes) {
+          m.addedNodes.forEach((n) => {
+            if (n.nodeType !== 1 && n.nodeType !== 3) return;
+            scan(n);
+            if (n.nodeType === 1) watchShadowRoots(n);
+          });
+        }
+      }
+    });
+    observer.observe(document.documentElement, { childList: true, subtree: true, characterData: true });
+    // Observe every shadow root the moment it is created, so text rendered inside a
+    // freshly attached root is redacted in the same microtask, before first paint
+    // (kills the brief flash of the full signature).
+    const originalAttachShadow = Element.prototype.attachShadow;
+    Element.prototype.attachShadow = function patchedAttachShadow(init) {
+      const root = originalAttachShadow.call(this, init);
+      if (root && !observedRoots.has(root)) {
+        observedRoots.add(root);
+        observer.observe(root, { childList: true, subtree: true, characterData: true });
+      }
+      return root;
+    };
+    // Fallback rescan: some pages render text after the mutation fired (code editors),
+    // so sweep the whole tree once a second while a dev-tools page is open.
+    // Off-route this only costs a pathname check.
+    setInterval(() => {
+      if (!onDevTools()) return;
+      scan(document.documentElement);
+      watchShadowRoots(document.documentElement);
+    }, 1000);
+    if (window.customUI.debug) {
+      console.log("[custom-ui] dev-tools signature redaction installed");
+    }
+    if (onDevTools()) {
+      scan(document.documentElement);
+      watchShadowRoots(document.documentElement);
+    }
+  },
+
   // Install all hooks
   installCustomHooks() {
     this.installTemplateAttributesHook();
@@ -415,6 +510,7 @@ window.customUI = {
     this.installButtonCardStylingHook();
     this.installTileCardStylingHook();
     this.installStateBadgeStylingHook();
+    this.installStatesPageHook();
   },
 
   async init() {
