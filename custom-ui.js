@@ -1,8 +1,12 @@
 // === Meta ===
 const Name = "Custom-ui";
-const Version = "20261217-beta4";
+const Version = "20261219 beta5";
 const Description = "add attributes icon_color, templates and media-source support";
 const Url = "https://github.com/Mariusthvdb/custom-ui";
+
+// custom-ui's own attribute hidden in more-info dialogs (display-only;
+// hass.states is never modified). Fixed, no YAML options.
+const HideCustomUiTemplates = "templates";
 
 console.groupCollapsed(
   `%c ${Name} ${Version} is installed \n%c ${Description} `,
@@ -102,20 +106,23 @@ window.customUI = {
   },
 
   // If a template returns a media-source:// string, substitute the signed URL.
-  // Returns the cached URL when available (even a stale one while a refresh is in
-  // flight, to avoid flicker) and triggers a state re-apply once resolution
-  // completes. Any other value passes through unchanged.
+  // Returns the cached URL only while its authSig is still valid — the browser
+  // requesting an expired/invalid signature counts as a failed login in HA and can
+  // trip ip_bans.yaml — and triggers a state re-apply once resolution completes.
+  // Any other value passes through unchanged.
   maybeResolveMediaSource(value, hass) {
     if (typeof value !== "string" || !value.startsWith("media-source://")) {
       return value;
     }
 
     const cached = this._mediaSourceCache.get(value);
+    // Never return a stale signed URL: an expired authSig requested by the
+    // browser counts as a failed login and can get the IP banned (ip_bans.yaml).
     if (cached && cached.expires > Date.now()) return cached.url;
 
     const notBefore = this._mediaSourceRetryNotBefore.get(value);
     if (notBefore) {
-      if (Date.now() < notBefore) return cached ? cached.url : null;
+      if (Date.now() < notBefore) return null;
       this._mediaSourceRetryNotBefore.delete(value);
     }
 
@@ -152,7 +159,7 @@ window.customUI = {
       this._mediaSourcePending.set(value, pending);
     }
 
-    return cached ? cached.url : null;
+    return null;
   },
 
   // Apply template attributes to an entity's attributes
@@ -251,34 +258,31 @@ window.customUI = {
             const newEntity = updatedStates[key];
             const templateKeys = Object.keys(entity.attributes.templates);
             const previousEntity = previousStates[key];
-            const outputChanged = templateKeys.some(
-              templateKey =>
-                JSON.stringify(previousEntity?.attributes?.[templateKey]) !==
-                JSON.stringify(newEntity.attributes[templateKey])
-            );
             // Emit a new state object only when the templated output differs from
             // the previously APPLIED value (previousStates holds the already-templated
             // entity). Comparing against the raw input would always differ for a
             // resolved media-source URL, re-emitting a new object on every update —
             // and each new object identity re-renders cards, making picture cards
             // re-resolve media-source:// over the WebSocket every time (log flood).
-            const needsApply = templateKeys.some(
+            const changed = templateKeys.some(
               templateKey =>
                 JSON.stringify(previousEntity?.attributes?.[templateKey]) !==
                 JSON.stringify(newEntity.attributes[templateKey])
             );
 
-            if (needsApply) {
+            if (changed) {
               states[key] = newEntity;
               statesUpdated = true;
-            } else if (previousEntity && states[key] !== previousEntity) {
-              // Output unchanged: keep the previously applied object so its identity
-              // — and with it card re-renders — stays stable across updates.
-              states[key] = previousEntity;
+              changedEntities.push(entity.entity_id);
+            } else if (states[key] !== previousEntity) {
+              // Template output unchanged, but the incoming entity is a new object
+              // (state or other attributes changed): apply it with templates evaluated,
+              // so real state updates are never dropped.
+              states[key] = newEntity;
               statesUpdated = true;
             }
-
-            if (outputChanged) changedEntities.push(entity.entity_id);
+            // Otherwise HA reused the previous object and the template output is
+            // unchanged: keep the previously applied object for stable identity.
           }
 
           if (window.customUI.debug && changedEntities.length > 0) {
@@ -408,6 +412,219 @@ window.customUI = {
     });
   },
 
+  // True when the node lives inside an editable surface (CodeMirror's .cm-content,
+  // contenteditable, textarea/input). We must never rewrite those text nodes: the
+  // States "Set State" YAML editor would then save the ellipsis instead of the URL.
+  isEditableNode(node) {
+    let el = node.nodeType === 1 ? node : node.parentElement;
+    while (el) {
+      const tag = el.tagName;
+      if (tag === "TEXTAREA" || tag === "INPUT") return true;
+      if (el.isContentEditable) return true;
+      if (el.classList && el.classList.contains("cm-content")) return true;
+      const root = el.getRootNode ? el.getRootNode() : null;
+      el = el.parentElement || (root && root.host) || null;
+    }
+    return false;
+  },
+
+  // Redact media signatures (authSig=... / signature=...) in a rendered DOM tree,
+  // piercing shadow roots. Skips editable text nodes. Display-only: hass.states is
+  // never modified, so cards keep the full signed URL.
+  redactSignaturesInTree(node) {
+    let count = 0;
+    if (
+      node.nodeType === 3 &&
+      typeof node.nodeValue === "string" &&
+      (node.nodeValue.includes("authSig=") || node.nodeValue.includes("signature=")) &&
+      !this.isEditableNode(node)
+    ) {
+      // Drop the whole query string when it carries a signature parameter, so a signed
+      // media URL displays as just its path: /media/local/x.png?authSig=... ->
+      // /media/local/x.png. The parameter name must match exactly (a param like
+      // x-signature= is left alone) and a #fragment is never part of the query match.
+      const redacted = node.nodeValue.replace(/\?[^\s"'#;]*/g, (query) =>
+        query
+          .slice(1)
+          .split("&")
+          .some((p) => /^(authSig|signature)=/i.test(p))
+          ? ""
+          : query
+      );
+      if (redacted !== node.nodeValue) {
+        node.nodeValue = redacted;
+        count++;
+      }
+    }
+    if (node.shadowRoot) count += this.redactSignaturesInTree(node.shadowRoot);
+    const children = node.childNodes || [];
+    for (let i = 0; i < children.length; i++) count += this.redactSignaturesInTree(children[i]);
+    return count;
+  },
+
+  // Hide the row whose key label is custom-ui's own `templates` attribute, e.g. the
+  // big `templates` block in more-info. Display-only. A "key label" is any element
+  // whose own direct text (ignoring child elements like icons or nested spans) equals
+  // the attribute name.
+  hideAttributesInTree(node) {
+    const hide = String(HideCustomUiTemplates || "").trim().toLowerCase();
+    let count = 0;
+    if (node.nodeType === 1 && hide) {
+      const kids = Array.from(node.childNodes || []);
+      const label = kids
+        .filter((c) => c.nodeType === 3)
+        .map((c) => c.nodeValue || "")
+        .join("")
+        .trim()
+        .toLowerCase();
+      if (label && label === hide) {
+          // the row is the nearest ancestor holding key + value (>= 2 element
+          // children), capped a few levels up so we never hide a big container
+          let row =
+            (node.closest &&
+              node.closest("tr, [role='row'], ha-list-item-base, ha-list-item-button")) ||
+            null;
+          if (!row) {
+            let p = node.parentElement || node.parentNode;
+            for (let depth = 0; p && p.nodeType === 1 && depth < 4; depth++) {
+              const elCount = Array.from(p.childNodes || []).filter((c) => c.nodeType === 1).length;
+              if (elCount >= 2) {
+                row = p;
+                break;
+              }
+              p = p.parentElement || p.parentNode;
+            }
+            if (!row) row = node.parentElement || node.parentNode;
+          }
+          if (row && row.style && row.style.display !== "none") {
+            row.style.display = "none";
+            count++;
+          }
+      }
+    }
+    if (node.shadowRoot) count += this.hideAttributesInTree(node.shadowRoot);
+    const children = node.childNodes || [];
+    for (let i = 0; i < children.length; i++) count += this.hideAttributesInTree(children[i]);
+    return count;
+  },
+
+  // Filter the rendered DOM of the Tools > States page (/config/tools/state) and of
+  // more-info dialogs: redact media signatures in both; hide the fixed
+  // HideCustomUiTemplates rows in more-info only — the states page always shows all
+  // attributes.
+  // Uses a MutationObserver so it works regardless of the page's element tag; shadow
+  // roots are watched too. hass.states is untouched, so cards and entity pictures
+  // keep the full signed URL.
+  installUiFilterHook() {
+    const onStatesPage = () =>
+      location.pathname === "/config/tools/state" ||
+      location.pathname.startsWith("/config/tools/state/");
+    const ancestorDialog = (node) => {
+      let r = node;
+      while (r) {
+        if (r.tagName === "HA-MORE-INFO-DIALOG") return r;
+        r = r.parentNode || r.host || null;
+      }
+      return null;
+    };
+    const inScope = (node) => onStatesPage() || !!ancestorDialog(node);
+    const observedRoots = new WeakSet();
+    const moreInfoDialogs = new Set();
+    let observer;
+    // Recurse into every child AND every shadow root, even already-observed ones, so
+    // nested shadow roots created before the hook installed are registered too.
+    const watchShadowRoots = (node) => {
+      if (node.shadowRoot) {
+        if (!observedRoots.has(node.shadowRoot)) {
+          observedRoots.add(node.shadowRoot);
+          observer.observe(node.shadowRoot, { childList: true, subtree: true, characterData: true });
+        }
+        watchShadowRoots(node.shadowRoot);
+      }
+      const kids = node.childNodes || [];
+      for (let i = 0; i < kids.length; i++) watchShadowRoots(kids[i]);
+    };
+    // allowHide: attribute-row hiding is more-info only; the states page always
+    // shows all attributes. Signature redaction applies in both. When the scanned
+    // node is a text node (Lit often adds bare text nodes), the hide pass inspects
+    // its parent element, which holds the label text.
+    const scan = (root, allowHide) => {
+      const el = root.nodeType === 3 ? root.parentNode || root : root;
+      const a = window.customUI.redactSignaturesInTree(root);
+      const b = allowHide
+        ? window.customUI.hideAttributesInTree(el)
+        : 0;
+      if (window.customUI.debug && (a > 0 || b > 0)) {
+        console.log(
+          `[custom-ui] filtered view: ${a} signature(s), ${b} attribute row(s)`
+        );
+      }
+    };
+    observer = new MutationObserver((muts) => {
+      // one bad node must never abort the rest of the batch
+      for (const m of muts) {
+        try {
+          const target = m.target;
+          if (!inScope(target)) continue;
+          if (m.type === "characterData") {
+            scan(target, !!ancestorDialog(target));
+          }
+          if (m.addedNodes) {
+            m.addedNodes.forEach((n) => {
+              if (n.nodeType !== 1 && n.nodeType !== 3) return;
+              const dlg = ancestorDialog(n);
+              if (dlg) moreInfoDialogs.add(dlg);
+              if (inScope(n)) scan(n, !!dlg);
+              if (n.nodeType === 1) watchShadowRoots(n);
+            });
+          }
+        } catch (e) {
+          if (window.customUI.debug) console.warn("[custom-ui] filter skipped a node:", e);
+        }
+      }
+    });
+    observer.observe(document.documentElement, { childList: true, subtree: true, characterData: true });
+    // Observe every shadow root the moment it is created, so text rendered inside a
+    // freshly attached root is filtered in the same microtask, before first paint
+    // (kills the brief flash of the full signature).
+    const originalAttachShadow = Element.prototype.attachShadow;
+    Element.prototype.attachShadow = function patchedAttachShadow(init) {
+      const root = originalAttachShadow.call(this, init);
+      if (root && !observedRoots.has(root)) {
+        observedRoots.add(root);
+        observer.observe(root, { childList: true, subtree: true, characterData: true });
+      }
+      return root;
+    };
+    // Fallback rescan once a second: states page when its route is active, plus any
+    // more-info dialog currently open. Off-scope this only costs a pathname check.
+    setInterval(() => {
+      try {
+        if (onStatesPage()) {
+          scan(document.documentElement, false);
+          watchShadowRoots(document.documentElement);
+        }
+        for (const dlg of moreInfoDialogs) {
+          if (!dlg.isConnected) {
+            moreInfoDialogs.delete(dlg);
+            continue;
+          }
+          scan(dlg.shadowRoot || dlg, true);
+          watchShadowRoots(dlg.shadowRoot || dlg);
+        }
+      } catch (e) {
+        if (window.customUI.debug) console.warn("[custom-ui] fallback sweep skipped:", e);
+      }
+    }, 1000);
+    if (window.customUI.debug) {
+      console.log("[custom-ui] states/more-info filter installed");
+    }
+    if (onStatesPage()) {
+      scan(document.documentElement, false);
+      watchShadowRoots(document.documentElement);
+    }
+  },
+
   // Install all hooks
   installCustomHooks() {
     this.installTemplateAttributesHook();
@@ -415,6 +632,7 @@ window.customUI = {
     this.installButtonCardStylingHook();
     this.installTileCardStylingHook();
     this.installStateBadgeStylingHook();
+    this.installUiFilterHook();
   },
 
   async init() {
