@@ -1,6 +1,6 @@
 // === Meta ===
 const Name = "Custom-ui";
-const Version = "20261217-beta5-p";
+const Version = "20261217-beta5-q";
 const Description = "add attributes icon_color, templates and media-source support";
 const Url = "https://github.com/Mariusthvdb/custom-ui";
 
@@ -19,7 +19,10 @@ const HideAttributes = ["templates"];
 //     customize_glob:
 //       "*":
 //         hide_custom-ui: true
-// The JS const below is the no-YAML alternative for the states view only.
+//
+// Precedence for the states view: hide_custom-ui: true wins; if any entity sets
+// hide_attributes, that explicit choice wins and the const below is ignored;
+// only when NO YAML option is set at all does this const (default true) apply.
 const HideAttributesInStates = true;
 
 console.groupCollapsed(
@@ -481,6 +484,7 @@ window.customUI = {
     names.delete("all");
     names.delete("*");
     let hideCustomUi = false;
+    let userHideAttributes = false;
     try {
       const main = this.lightOrShadow(document, "home-assistant");
       const states = main?.hass?.states || {};
@@ -489,6 +493,7 @@ window.customUI = {
         for (const attrKey of ["hide_attributes", "hide attributes"]) {
           const v = attrs[attrKey];
           if (v == null) continue;
+          userHideAttributes = true;
           names.add(attrKey);
           String(v)
             .split(",")
@@ -518,6 +523,7 @@ window.customUI = {
     this.hideAttributeNames = names;
     this.hideAllAttributes = hideAll;
     this.hideCustomUi = hideCustomUi;
+    this.userHideAttributes = userHideAttributes;
     if (this.debug) {
       console.log(
         `[custom-ui] hide list: ${hideAll ? "all" : [...names].join(", ") || "(none)"}`
@@ -578,7 +584,11 @@ window.customUI = {
   stripHiddenAttributesInTree(node) {
     const hide = window.customUI.hideAttributeNames;
     const hideAll = !!window.customUI.hideAllAttributes;
-    const inStates = HideAttributesInStates || !!window.customUI.hideCustomUi;
+    // precedence: hide_custom-ui wins; an explicit hide_attributes disables the
+    // default; only with no YAML option at all does HideAttributesInStates apply
+    const inStates =
+      !!window.customUI.hideCustomUi ||
+      (!window.customUI.userHideAttributes && HideAttributesInStates);
     if (!inStates || (!hideAll && (!hide || !hide.size))) return 0;
     let count = 0;
     if (
