@@ -1,6 +1,6 @@
 // === Meta ===
 const Name = "Custom-ui";
-const Version = "20261217-beta5-l";
+const Version = "20261217-beta5-m";
 const Description = "add attributes icon_color, templates and media-source support";
 const Url = "https://github.com/Mariusthvdb/custom-ui";
 
@@ -655,6 +655,45 @@ window.customUI = {
       scan(document.documentElement, false);
       watchShadowRoots(document.documentElement);
     }
+  },
+
+  // Debug helper: run `customUI.debugDump()` in the browser console with a more-info
+  // dialog open. Prints what the UI filter sees: route, hide list, open dialogs, and
+  // the elements whose direct text matches a hidden attribute name.
+  debugDump() {
+    const roots = [];
+    const collect = (root) => {
+      if (!root || !root.querySelectorAll) return;
+      roots.push(root);
+      root.querySelectorAll("*").forEach((el) => el.shadowRoot && collect(el.shadowRoot));
+    };
+    collect(document);
+    const dialogs = [];
+    for (const root of roots) {
+      root.querySelectorAll("ha-more-info-dialog").forEach((d) => dialogs.push(d));
+    }
+    const names = this.hideAttributeNames || new Set();
+    const hits = [];
+    for (const root of roots) {
+      root.querySelectorAll("*").forEach((el) => {
+        const own = [...el.childNodes]
+          .filter((c) => c.nodeType === 3)
+          .map((c) => c.nodeValue || "")
+          .join("")
+          .trim()
+          .toLowerCase();
+        if (own && names.has(own)) hits.push(el.outerHTML.slice(0, 300));
+      });
+    }
+    console.log("[custom-ui] debugDump", {
+      version: Version,
+      pathname: location.pathname,
+      hideList: [...names],
+      hideAll: !!this.hideAllAttributes,
+      dialogs: dialogs.length,
+      matchingLabelEls: hits
+    });
+    return hits;
   },
 
   // Install all hooks
