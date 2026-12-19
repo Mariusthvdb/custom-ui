@@ -1,6 +1,6 @@
 // === Meta ===
 const Name = "Custom-ui";
-const Version = "20261217-beta5-q";
+const Version = "20261217-beta5-r";
 const Description = "add attributes icon_color, templates and media-source support";
 const Url = "https://github.com/Mariusthvdb/custom-ui";
 
@@ -590,7 +590,28 @@ window.customUI = {
       !!window.customUI.hideCustomUi ||
       (!window.customUI.userHideAttributes && HideAttributesInStates);
     if (!inStates || (!hideAll && (!hide || !hide.size))) return 0;
+    const keyLineRe = /^[ \t]*([^\s:#][^:]*?)[ \t]*:(?:[ \t]|$)/;
+    const keyOf = (line) => {
+      const m = line.match(keyLineRe);
+      return m ? m[1].replace(/^["']|["']$/g, "").trim().toLowerCase() : null;
+    };
     let count = 0;
+    if (node.nodeType === 1) {
+      const kids = Array.from(node.childNodes || []);
+      const hasElChild = kids.some((c) => c.nodeType === 1);
+      if (!hasElChild && kids.length) {
+        // leaf element whose text starts with a hidden "key:" line (the states table
+        // renders each attribute as its own element) — hide the whole entry
+        const own = kids.map((c) => c.nodeValue || "").join("");
+        const firstKey = keyOf(own.split("\n")[0]);
+        if (firstKey && (hideAll || hide.has(firstKey)) && own.trim() !== "") {
+          if (node.style && node.style.display !== "none") {
+            node.style.display = "none";
+            count++;
+          }
+        }
+      }
+    }
     if (
       node.nodeType === 3 &&
       typeof node.nodeValue === "string" &&
