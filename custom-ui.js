@@ -1,6 +1,6 @@
 // === Meta ===
 const Name = "Custom-ui";
-const Version = "20261217-beta5-o";
+const Version = "20261217-beta5-p";
 const Description = "add attributes icon_color, templates and media-source support";
 const Url = "https://github.com/Mariusthvdb/custom-ui";
 
@@ -12,9 +12,14 @@ const Url = "https://github.com/Mariusthvdb/custom-ui";
 //         hide_attributes: templates, entity_picture   # "all" or "*" hides every row
 const HideAttributes = ["templates"];
 
-// When true, the same hide list is also stripped from the attributes text block in
-// the Tools > States view (/config/tools/state). Row-hiding is more-info only;
-// here the YAML-ish text block is edited line-wise, display-only.
+// Hide the custom-ui bookkeeping attributes (templates, hide_attributes,
+// hide_custom-ui itself, ...) EVERYWHERE, including the Tools > States attributes
+// column. Global YAML option — set it on all entities:
+//   homeassistant:
+//     customize_glob:
+//       "*":
+//         hide_custom-ui: true
+// The JS const below is the no-YAML alternative for the states view only.
 const HideAttributesInStates = true;
 
 console.groupCollapsed(
@@ -475,6 +480,7 @@ window.customUI = {
     let hideAll = names.has("all") || names.has("*");
     names.delete("all");
     names.delete("*");
+    let hideCustomUi = false;
     try {
       const main = this.lightOrShadow(document, "home-assistant");
       const states = main?.hass?.states || {};
@@ -493,12 +499,25 @@ window.customUI = {
               else names.add(s);
             });
         }
+        for (const attrKey of ["hide_custom-ui", "hide_custom_ui", "hide custom-ui"]) {
+          const v = attrs[attrKey];
+          if (v == null) continue;
+          if (v === true || ["true", "yes", "on", "1"].includes(String(v).trim().toLowerCase())) {
+            hideCustomUi = true;
+          }
+        }
       }
     } catch (e) {
       /* keep global list */
     }
+    if (hideCustomUi) {
+      // hide the custom-ui bookkeeping attributes themselves, everywhere
+      ["templates", "hide_attributes", "hide attributes", "hide_custom-ui", "hide_custom_ui", "hide custom-ui"]
+        .forEach((n) => names.add(n));
+    }
     this.hideAttributeNames = names;
     this.hideAllAttributes = hideAll;
+    this.hideCustomUi = hideCustomUi;
     if (this.debug) {
       console.log(
         `[custom-ui] hide list: ${hideAll ? "all" : [...names].join(", ") || "(none)"}`
@@ -559,7 +578,8 @@ window.customUI = {
   stripHiddenAttributesInTree(node) {
     const hide = window.customUI.hideAttributeNames;
     const hideAll = !!window.customUI.hideAllAttributes;
-    if (!HideAttributesInStates || (!hideAll && (!hide || !hide.size))) return 0;
+    const inStates = HideAttributesInStates || !!window.customUI.hideCustomUi;
+    if (!inStates || (!hideAll && (!hide || !hide.size))) return 0;
     let count = 0;
     if (
       node.nodeType === 3 &&
