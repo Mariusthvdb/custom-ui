@@ -1,11 +1,16 @@
 // === Meta ===
 const Name = "Custom-ui";
-const Version = "20261217-beta5-f";
+const Version = "20261217-beta5-g";
 const Description = "add attributes icon_color, templates and media-source support";
 const Url = "https://github.com/Mariusthvdb/custom-ui";
 
 // Attribute names hidden in the Tools > States view and more-info dialogs
-// (display-only, like the old hide_attributes; hass.states is never modified).
+// (display-only; hass.states is never modified). Global default; per-entity
+// YAML customize can add more, e.g.:
+//   homeassistant:
+//     customize:
+//       person.marijn:
+//         hide_attributes: templates, entity_picture   # "all" or "*" hides every row
 const HideAttributes = ["templates"];
 
 console.groupCollapsed(
@@ -454,25 +459,61 @@ window.customUI = {
     return count;
   },
 
-  // Hide rows whose key label matches HideAttributes (the old `hide_attributes`),
+  // Collect hide-attribute names from the global HideAttributes const plus every
+  // entity's `hide_attributes` / `hide attributes` attribute (comma-separated;
+  // "all" or "*" hides every attribute row). Display-only.
+  refreshHideAttributes() {
+    const names = new Set(
+      (HideAttributes || []).map((s) => String(s).trim().toLowerCase())
+    );
+    let hideAll = names.has("all") || names.has("*");
+    names.delete("all");
+    names.delete("*");
+    try {
+      const main = this.lightOrShadow(document, "home-assistant");
+      const states = main?.hass?.states || {};
+      for (const key of Object.keys(states)) {
+        const attrs = states[key]?.attributes || {};
+        for (const attrKey of ["hide_attributes", "hide attributes"]) {
+          const v = attrs[attrKey];
+          if (v == null) continue;
+          names.add(attrKey);
+          String(v)
+            .split(",")
+            .map((s) => s.trim().toLowerCase().replace(/_/g, " "))
+            .filter(Boolean)
+            .forEach((s) => {
+              if (s === "all" || s === "*") hideAll = true;
+              else names.add(s);
+            });
+        }
+      }
+    } catch (e) {
+      /* keep global list */
+    }
+    this.hideAttributeNames = names;
+    this.hideAllAttributes = hideAll;
+  },
+
+  // Hide rows whose key label matches the hide list (the old `hide_attributes`),
   // e.g. the big `templates` block in more-info. Display-only.
   hideAttributesInTree(node) {
-    const hide = window.customUI.hideAttributeNames || [];
+    const hide = window.customUI.hideAttributeNames;
+    const hideAll = !!window.customUI.hideAllAttributes;
     let count = 0;
-    if (node.nodeType === 1 && hide.length) {
+    if (node.nodeType === 1 && (hideAll || (hide && hide.size))) {
       const kids = node.childNodes || [];
-      if (
-        kids.length === 1 &&
-        kids[0].nodeType === 3 &&
-        hide.includes(kids[0].nodeValue.trim().toLowerCase())
-      ) {
-        const row =
-          (node.closest && (node.closest("tr") || node.closest("[role='row']"))) ||
-          node.parentElement ||
-          node.parentNode;
-        if (row && row.style && row.style.display !== "none") {
-          row.style.display = "none";
-          count++;
+      if (kids.length === 1 && kids[0].nodeType === 3) {
+        const label = kids[0].nodeValue.trim().toLowerCase();
+        if (hideAll || hide.has(label)) {
+          const row =
+            (node.closest && (node.closest("tr") || node.closest("[role='row']"))) ||
+            node.parentElement ||
+            node.parentNode;
+          if (row && row.style && row.style.display !== "none") {
+            row.style.display = "none";
+            count++;
+          }
         }
       }
     }
@@ -488,9 +529,7 @@ window.customUI = {
   // roots are watched too. hass.states is untouched, so cards and entity pictures
   // keep the full signed URL.
   installUiFilterHook() {
-    window.customUI.hideAttributeNames = (HideAttributes || []).map((s) =>
-      String(s).trim().toLowerCase()
-    );
+    window.customUI.refreshHideAttributes();
     const onStatesPage = () =>
       location.pathname === "/config/tools/state" ||
       location.pathname.startsWith("/config/tools/state/");
@@ -560,6 +599,7 @@ window.customUI = {
     // Fallback rescan once a second: states page when its route is active, plus any
     // more-info dialog currently open. Off-scope this only costs a pathname check.
     setInterval(() => {
+      window.customUI.refreshHideAttributes();
       if (onStatesPage()) {
         scan(document.documentElement);
         watchShadowRoots(document.documentElement);
