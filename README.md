@@ -83,6 +83,16 @@ The Marketplace serves `custom-ui.js` (the 2026 build) and requires HA 2026.1 or
 With debug on you get `[custom-ui] hass: N | templates considered: X | evaluated: Y (...)` lines only when templates actually re-evaluate, and `icon_color` application lines. Each hook also emits a `hook installed` line if debug is enabled when it is installed; reload with debug already enabled to capture messages for previously installed hooks. Turn the toggle off to stop debug logs. (`_debugDefault: true` in the file forces debug logging on in every browser — only for development.)
 
 
+### Display filtering: authSig redaction and the hidden `templates` row
+
+Two display-only filters are always active. They never modify `hass.states`, so cards and entity pictures keep working with the full signed URLs:
+
+- **Signature redaction.** On the Tools -> States page (`/config/tools/state`) and inside every more-info dialog, a URL query string that carries `authSig=`/`signature=` is cut, so a signed media URL displays as its plain path (`/media/local/x.png?authSig=...` -> `/media/local/x.png`). This is cosmetic, but it is also a security measure: signed URLs are short-lived bearer credentials, and screenshots, screen shares or copied text from these pages will not leak them. Editable fields (the States "Set State" editor) are never rewritten, so saving a state keeps the real value.
+- **Clean more-info.** The custom-ui bookkeeping attribute `templates` is hidden as a row in more-info dialogs, keeping the dialog to meaningful attributes such as the resolved `entity_picture`.
+
+If you need the raw data: turn on the frontend debug toggle (**Settings -> Tools -> Debug**) — with debug on, the HA frontend itself logs the full signed URLs — and inspect any entity in **Tools -> States**, where all attributes, including `templates`, are listed as-is (only the signature is stripped from the rendered text).
+
+
 ### Other installation methods
 See [INSTALLING](INSTALLING.md)
 
