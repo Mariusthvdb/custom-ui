@@ -1,6 +1,6 @@
 // === Meta ===
 const Name = "Custom-ui";
-const Version = "20261217-beta5-r";
+const Version = "20261217-beta5-s";
 const Description = "add attributes icon_color, templates and media-source support";
 const Url = "https://github.com/Mariusthvdb/custom-ui";
 
@@ -476,32 +476,41 @@ window.customUI = {
   // Collect hide-attribute names from the global HideAttributes const plus every
   // entity's `hide_attributes` / `hide attributes` attribute (comma-separated;
   // "all" or "*" hides every attribute row). Display-only.
+  // Global hide list = the HideAttributes const, plus the custom-ui bookkeeping keys
+  // when the global hide_custom-ui switch is on. Per-entity `hide_attributes` lists
+  // live in hideByEntity and only apply to that entity (more-info and its states row).
   refreshHideAttributes() {
-    const names = new Set(
+    const globalNames = new Set(
       (HideAttributes || []).map((s) => String(s).trim().toLowerCase())
     );
-    let hideAll = names.has("all") || names.has("*");
-    names.delete("all");
-    names.delete("*");
+    let hideAll = globalNames.has("all") || globalNames.has("*");
+    globalNames.delete("all");
+    globalNames.delete("*");
+    const hideByEntity = new Map();
     let hideCustomUi = false;
     let userHideAttributes = false;
     try {
       const main = this.lightOrShadow(document, "home-assistant");
       const states = main?.hass?.states || {};
-      for (const key of Object.keys(states)) {
-        const attrs = states[key]?.attributes || {};
+      for (const entityId of Object.keys(states)) {
+        const attrs = states[entityId]?.attributes || {};
         for (const attrKey of ["hide_attributes", "hide attributes"]) {
           const v = attrs[attrKey];
           if (v == null) continue;
           userHideAttributes = true;
-          names.add(attrKey);
+          let set = hideByEntity.get(entityId);
+          if (!set) hideByEntity.set(entityId, (set = new Set()));
+          set.add(attrKey);
           String(v)
             .split(",")
-            .map((s) => s.trim().toLowerCase().replace(/_/g, " "))
+            .map((s) => s.trim().toLowerCase())
             .filter(Boolean)
             .forEach((s) => {
-              if (s === "all" || s === "*") hideAll = true;
-              else names.add(s);
+              if (s === "all" || s === "*") set.add("*");
+              else {
+                set.add(s);
+                set.add(s.replace(/ /g, "_")); // accept "entity picture" for entity_picture
+              }
             });
         }
         for (const attrKey of ["hide_custom-ui", "hide_custom_ui", "hide custom-ui"]) {
@@ -515,29 +524,73 @@ window.customUI = {
     } catch (e) {
       /* keep global list */
     }
-    if (hideCustomUi) {
-      // hide the custom-ui bookkeeping attributes themselves, everywhere
-      ["templates", "hide_attributes", "hide attributes", "hide_custom-ui", "hide_custom_ui", "hide custom-ui"]
-        .forEach((n) => names.add(n));
-    }
-    this.hideAttributeNames = names;
-    this.hideAllAttributes = hideAll;
+    const bookkeeping = [
+      "templates", "hide_attributes", "hide attributes",
+      "hide_custom-ui", "hide_custom_ui", "hide custom-ui",
+    ];
+    if (hideCustomUi) bookkeeping.forEach((n) => globalNames.add(n));
+    this.globalNames = globalNames;
+    this.hideByEntity = hideByEntity;
     this.hideCustomUi = hideCustomUi;
     this.userHideAttributes = userHideAttributes;
+    // union kept for debugDump / fallback
+    this.hideAttributeNames = new Set(globalNames);
+    for (const set of hideByEntity.values()) for (const n of set) this.hideAttributeNames.add(n);
+    this.hideAllAttributes = hideAll;
     if (this.debug) {
       console.log(
-        `[custom-ui] hide list: ${hideAll ? "all" : [...names].join(", ") || "(none)"}`
+        `[custom-ui] hide list: ${[...globalNames].join(", ") || "(none)"}` +
+          (hideByEntity.size ? ` | per-entity: ${hideByEntity.size} entities` : "") +
+          (hideCustomUi ? " | hide_custom-ui ON" : "")
       );
     }
+  },
+
+  // Effective hide set for a given entity: global const + that entity's own
+  // hide_attributes list (a "*" entry hides everything for that entity).
+  namesForEntity(entityId) {
+    const names = new Set(this.globalNames || []);
+    if (entityId && this.hideByEntity) {
+      const own = this.hideByEntity.get(entityId);
+      if (own) for (const n of own) names.add(n);
+    }
+    return names;
+  },
+
+  hideAllForEntity(entityId) {
+    if (this.hideAllAttributes) return true;
+    const own = entityId && this.hideByEntity && this.hideByEntity.get(entityId);
+    return !!own && own.has("*");
+  },
+
+  // Resolve which entity a rendered node belongs to: a more-info dialog knows its
+  // entity id; on the states page the row carries the entity id in a cell.
+  entityIdForNode(node) {
+    let r = node;
+    while (r) {
+      if (r.tagName === "HA-MORE-INFO-DIALOG") {
+        return r.stateObj?.entity_id || r._entityId || null;
+      }
+      r = r.parentNode || r.host || null;
+    }
+    const row = node.closest && node.closest("tr, [role='row']");
+    if (row) {
+      const cells = Array.from(row.querySelectorAll("[role='cell'], td, .mdc-data-table__cell"));
+      for (const cell of cells) {
+        const t = (cell.textContent || "").trim();
+        if (/^[a-z][a-z0-9_]*\.[a-z0-9_]+$/.test(t)) return t;
+      }
+    }
+    return null;
   },
 
   // Hide rows whose key label matches the hide list (the old `hide_attributes`),
   // e.g. the big `templates` block in more-info. Display-only. A "key label" is any
   // element whose own direct text (ignoring child elements like icons or nested
   // spans) equals the attribute name.
-  hideAttributesInTree(node) {
-    const hide = window.customUI.hideAttributeNames;
-    const hideAll = !!window.customUI.hideAllAttributes;
+  hideAttributesInTree(node, names, hideAll) {
+    const hide = names || window.customUI.hideAttributeNames;
+    if (hideAll == null) hideAll = !!window.customUI.hideAllAttributes;
     let count = 0;
     if (node.nodeType === 1 && (hideAll || (hide && hide.size))) {
       const kids = Array.from(node.childNodes || []);
@@ -572,18 +625,18 @@ window.customUI = {
           }
       }
     }
-    if (node.shadowRoot) count += this.hideAttributesInTree(node.shadowRoot);
+    if (node.shadowRoot) count += this.hideAttributesInTree(node.shadowRoot, names, hideAll);
     const children = node.childNodes || [];
-    for (let i = 0; i < children.length; i++) count += this.hideAttributesInTree(children[i]);
+    for (let i = 0; i < children.length; i++) count += this.hideAttributesInTree(children[i], names, hideAll);
     return count;
   },
 
   // Strip hidden attribute keys from a rendered YAML-ish attributes text block (the
   // Tools > States attributes column). Line-based: a hidden key's line plus its more-
   // indented continuation lines are removed. Display-only; skips editable nodes.
-  stripHiddenAttributesInTree(node) {
-    const hide = window.customUI.hideAttributeNames;
-    const hideAll = !!window.customUI.hideAllAttributes;
+  stripHiddenAttributesInTree(node, names, hideAll) {
+    const hide = names || window.customUI.globalNames || window.customUI.hideAttributeNames;
+    if (hideAll == null) hideAll = !!window.customUI.hideAllAttributes;
     // precedence: hide_custom-ui wins; an explicit hide_attributes disables the
     // default; only with no YAML option at all does HideAttributesInStates apply
     const inStates =
@@ -643,9 +696,9 @@ window.customUI = {
         count++;
       }
     }
-    if (node.shadowRoot) count += this.stripHiddenAttributesInTree(node.shadowRoot);
+    if (node.shadowRoot) count += this.stripHiddenAttributesInTree(node.shadowRoot, names, hideAll);
     const children = Array.from(node.childNodes || []);
-    for (let i = 0; i < children.length; i++) count += this.stripHiddenAttributesInTree(children[i]);
+    for (let i = 0; i < children.length; i++) count += this.stripHiddenAttributesInTree(children[i], names, hideAll);
     return count;
   },
 
@@ -691,13 +744,15 @@ window.customUI = {
     // node is a text node (Lit often adds bare text nodes), the hide pass inspects
     // its parent element, which holds the label text.
     const scan = (root, allowHide) => {
+      const el = root.nodeType === 3 ? root.parentNode || root : root;
+      const entityId = window.customUI.entityIdForNode(el);
+      const names = window.customUI.namesForEntity(entityId);
+      const hideAll = window.customUI.hideAllForEntity(entityId);
       const a = window.customUI.redactSignaturesInTree(root);
       const b = allowHide
-        ? window.customUI.hideAttributesInTree(
-            root.nodeType === 3 ? root.parentNode || root : root
-          )
+        ? window.customUI.hideAttributesInTree(el, names, hideAll)
         : 0;
-      const c = window.customUI.stripHiddenAttributesInTree(root);
+      const c = window.customUI.stripHiddenAttributesInTree(root, names, hideAll);
       if (window.customUI.debug && (a > 0 || b > 0 || c > 0)) {
         console.log(
           `[custom-ui] filtered view: ${a} signature(s), ${b} attribute row(s), ${c} attribute block(s)`
