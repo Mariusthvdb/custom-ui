@@ -1,17 +1,21 @@
 // === Meta ===
 const Name = "Custom-ui";
-const Version = "20261217-beta5-n";
+const Version = "20261217-beta5-o";
 const Description = "add attributes icon_color, templates and media-source support";
 const Url = "https://github.com/Mariusthvdb/custom-ui";
 
-// Attribute names hidden in the Tools > States view and more-info dialogs
-// (display-only; hass.states is never modified). Global default; per-entity
-// YAML customize can add more, e.g.:
+// Attribute names hidden in more-info dialogs (display-only; hass.states is never
+// modified). Global default; per-entity YAML customize can add more, e.g.:
 //   homeassistant:
 //     customize:
 //       person.marijn:
 //         hide_attributes: templates, entity_picture   # "all" or "*" hides every row
 const HideAttributes = ["templates"];
+
+// When true, the same hide list is also stripped from the attributes text block in
+// the Tools > States view (/config/tools/state). Row-hiding is more-info only;
+// here the YAML-ish text block is edited line-wise, display-only.
+const HideAttributesInStates = true;
 
 console.groupCollapsed(
   `%c ${Name} ${Version} is installed \n%c ${Description} `,
@@ -549,9 +553,55 @@ window.customUI = {
     return count;
   },
 
+  // Strip hidden attribute keys from a rendered YAML-ish attributes text block (the
+  // Tools > States attributes column). Line-based: a hidden key's line plus its more-
+  // indented continuation lines are removed. Display-only; skips editable nodes.
+  stripHiddenAttributesInTree(node) {
+    const hide = window.customUI.hideAttributeNames;
+    const hideAll = !!window.customUI.hideAllAttributes;
+    if (!HideAttributesInStates || (!hideAll && (!hide || !hide.size))) return 0;
+    let count = 0;
+    if (
+      node.nodeType === 3 &&
+      typeof node.nodeValue === "string" &&
+      node.nodeValue.includes("\n") &&
+      !this.isEditableNode(node)
+    ) {
+      const lines = node.nodeValue.split("\n");
+      const out = [];
+      let skipIndent = null;
+      for (const line of lines) {
+        const indent = (line.match(/^[ \t]*/) || [""])[0].length;
+        if (skipIndent !== null) {
+          if (line.trim() === "" || indent > skipIndent) continue;
+          skipIndent = null;
+        }
+        const m = line.match(/^[ \t]*([^\s:#][^:]*?)[ \t]*:(?:[ \t]|$)/);
+        if (m) {
+          const key = m[1].replace(/^["']|["']$/g, "").trim().toLowerCase();
+          if (hideAll || (hide && hide.has(key))) {
+            skipIndent = indent;
+            continue;
+          }
+        }
+        out.push(line);
+      }
+      const stripped = out.join("\n");
+      if (stripped !== node.nodeValue) {
+        node.nodeValue = stripped;
+        count++;
+      }
+    }
+    if (node.shadowRoot) count += this.stripHiddenAttributesInTree(node.shadowRoot);
+    const children = Array.from(node.childNodes || []);
+    for (let i = 0; i < children.length; i++) count += this.stripHiddenAttributesInTree(children[i]);
+    return count;
+  },
+
   // Filter the rendered DOM of the Tools > States page (/config/tools/state) and of
   // more-info dialogs: redact media signatures in both; hide configured attribute
-  // rows (hide_attributes) in more-info only — the states page shows all attributes.
+  // rows (hide_attributes) in more-info, and optionally strip them from the states
+  // attributes text (HideAttributesInStates).
   // Uses a MutationObserver so it works regardless of the page's element tag; shadow
   // roots are watched too. hass.states is untouched, so cards and entity pictures
   // keep the full signed URL.
@@ -596,8 +646,11 @@ window.customUI = {
             root.nodeType === 3 ? root.parentNode || root : root
           )
         : 0;
-      if (window.customUI.debug && (a > 0 || b > 0)) {
-        console.log(`[custom-ui] filtered view: ${a} signature(s), ${b} attribute row(s)`);
+      const c = window.customUI.stripHiddenAttributesInTree(root);
+      if (window.customUI.debug && (a > 0 || b > 0 || c > 0)) {
+        console.log(
+          `[custom-ui] filtered view: ${a} signature(s), ${b} attribute row(s), ${c} attribute block(s)`
+        );
       }
     };
     observer = new MutationObserver((muts) => {
