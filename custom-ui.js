@@ -1,6 +1,6 @@
 // === Meta ===
 const Name = "Custom-ui";
-const Version = "20261217-beta5-h";
+const Version = "20261217-beta5-i";
 const Description = "add attributes icon_color, templates and media-source support";
 const Url = "https://github.com/Mariusthvdb/custom-ui";
 
@@ -495,23 +495,48 @@ window.customUI = {
     }
     this.hideAttributeNames = names;
     this.hideAllAttributes = hideAll;
+    if (this.debug) {
+      console.log(
+        `[custom-ui] hide list: ${hideAll ? "all" : [...names].join(", ") || "(none)"}`
+      );
+    }
   },
 
   // Hide rows whose key label matches the hide list (the old `hide_attributes`),
-  // e.g. the big `templates` block in more-info. Display-only.
+  // e.g. the big `templates` block in more-info. Display-only. A "key label" is any
+  // leaf element (no element children) whose trimmed text equals the attribute name,
+  // so wrapping markup around the label doesn't matter.
   hideAttributesInTree(node) {
     const hide = window.customUI.hideAttributeNames;
     const hideAll = !!window.customUI.hideAllAttributes;
     let count = 0;
     if (node.nodeType === 1 && (hideAll || (hide && hide.size))) {
       const kids = node.childNodes || [];
-      if (kids.length === 1 && kids[0].nodeType === 3) {
-        const label = kids[0].nodeValue.trim().toLowerCase();
-        if (hideAll || hide.has(label)) {
-          const row =
+      const hasElementChild = kids.some((c) => c.nodeType === 1);
+      if (!hasElementChild) {
+        const raw =
+          node.textContent != null
+            ? node.textContent
+            : kids.map((c) => c.nodeValue || "").join("");
+        const label = String(raw).trim().toLowerCase();
+        if (label && (hideAll || hide.has(label))) {
+          // the row is the nearest ancestor holding key + value (>= 2 element
+          // children), capped a few levels up so we never hide a big container
+          let row =
             (node.closest && (node.closest("tr") || node.closest("[role='row']"))) ||
-            node.parentElement ||
-            node.parentNode;
+            null;
+          if (!row) {
+            let p = node.parentElement || node.parentNode;
+            for (let depth = 0; p && p.nodeType === 1 && depth < 4; depth++) {
+              const elCount = (p.childNodes || []).filter((c) => c.nodeType === 1).length;
+              if (elCount >= 2) {
+                row = p;
+                break;
+              }
+              p = p.parentElement || p.parentNode;
+            }
+            if (!row) row = node.parentElement || node.parentNode;
+          }
           if (row && row.style && row.style.display !== "none") {
             row.style.display = "none";
             count++;
