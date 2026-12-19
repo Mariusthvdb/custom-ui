@@ -1,6 +1,6 @@
 // === Meta ===
 const Name = "Custom-ui";
-const Version = "20261217-beta5-s";
+const Version = "20261217-beta5-t";
 const Description = "add attributes icon_color, templates and media-source support";
 const Url = "https://github.com/Mariusthvdb/custom-ui";
 
@@ -20,10 +20,16 @@ const HideAttributes = ["templates"];
 //       "*":
 //         hide_custom-ui: true
 //
-// Precedence for the states view: hide_custom-ui: true wins; if any entity sets
+// Precedence for the states view: hide_custom-ui wins; if any entity sets
 // hide_attributes, that explicit choice wins and the const below is ignored;
 // only when NO YAML option is set at all does this const (default true) apply.
 const HideAttributesInStates = true;
+
+// The one fixed GLOBAL option: hide the custom-ui bookkeeping attributes (templates,
+// hide_attributes, hide_custom-ui itself, ...) everywhere — more-info AND the Tools >
+// States column. Set true once here; no need to put hide_custom-ui on every entity
+// (though an entity attribute hide_custom-ui: true also turns it on globally).
+const HideCustomUi = false;
 
 console.groupCollapsed(
   `%c ${Name} ${Version} is installed \n%c ${Description} `,
@@ -487,7 +493,7 @@ window.customUI = {
     globalNames.delete("all");
     globalNames.delete("*");
     const hideByEntity = new Map();
-    let hideCustomUi = false;
+    let hideCustomUi = !!HideCustomUi;
     let userHideAttributes = false;
     try {
       const main = this.lightOrShadow(document, "home-assistant");
