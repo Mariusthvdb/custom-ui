@@ -1,8 +1,12 @@
 // === Meta ===
 const Name = "Custom-ui";
-const Version = "20261217-beta5-e";
+const Version = "20261217-beta5-f";
 const Description = "add attributes icon_color, templates and media-source support";
 const Url = "https://github.com/Mariusthvdb/custom-ui";
+
+// Attribute names hidden in the Tools > States view and more-info dialogs
+// (display-only, like the old hide_attributes; hass.states is never modified).
+const HideAttributes = ["templates"];
 
 console.groupCollapsed(
   `%c ${Name} ${Version} is installed \n%c ${Description} `,
@@ -408,18 +412,35 @@ window.customUI = {
     });
   },
 
+  // True when the node lives inside an editable surface (CodeMirror's .cm-content,
+  // contenteditable, textarea/input). We must never rewrite those text nodes: the
+  // States "Set State" YAML editor would then save the ellipsis instead of the URL.
+  isEditableNode(node) {
+    let el = node.nodeType === 1 ? node : node.parentElement;
+    while (el) {
+      const tag = el.tagName;
+      if (tag === "TEXTAREA" || tag === "INPUT") return true;
+      if (el.isContentEditable) return true;
+      if (el.classList && el.classList.contains("cm-content")) return true;
+      const root = el.getRootNode ? el.getRootNode() : null;
+      el = el.parentElement || (root && root.host) || null;
+    }
+    return false;
+  },
+
   // Redact media signatures (authSig=... / signature=...) in a rendered DOM tree,
-  // piercing shadow roots. Used to keep signed media URLs readable in dev tools
-  // without leaking the signature.
+  // piercing shadow roots. Skips editable text nodes. Display-only: hass.states is
+  // never modified, so cards keep the full signed URL.
   redactSignaturesInTree(node) {
     let count = 0;
     if (
       node.nodeType === 3 &&
       typeof node.nodeValue === "string" &&
-      (node.nodeValue.includes("authSig=") || node.nodeValue.includes("signature="))
+      (node.nodeValue.includes("authSig=") || node.nodeValue.includes("signature=")) &&
+      !this.isEditableNode(node)
     ) {
       const redacted = node.nodeValue.replace(
-        /([?;])(authSig|signature)=[^;&\s"']+/g,
+        /([?;&])(authSig|signature)=[^;&\s"'#]+/g,
         "$1$2=…"
       );
       if (redacted !== node.nodeValue) {
@@ -433,41 +454,91 @@ window.customUI = {
     return count;
   },
 
-  // Redact media signatures in the Developer Tools pages' rendered DOM (states page is
-  // /config/tools/state on current HA, /developer-tools/states on older). Uses a
-  // MutationObserver so it works regardless of the page's element tag and no matter
-  // when rows render; shadow roots are watched too. hass.states is untouched, so
-  // cards and more-info keep the full signed URL.
-  installStatesPageHook() {
-    const onDevTools = () =>
-      location.pathname.includes("/config/tools") ||
-      location.pathname.includes("/developer-tools");
+  // Hide rows whose key label matches HideAttributes (the old `hide_attributes`),
+  // e.g. the big `templates` block in more-info. Display-only.
+  hideAttributesInTree(node) {
+    const hide = window.customUI.hideAttributeNames || [];
+    let count = 0;
+    if (node.nodeType === 1 && hide.length) {
+      const kids = node.childNodes || [];
+      if (
+        kids.length === 1 &&
+        kids[0].nodeType === 3 &&
+        hide.includes(kids[0].nodeValue.trim().toLowerCase())
+      ) {
+        const row =
+          (node.closest && (node.closest("tr") || node.closest("[role='row']"))) ||
+          node.parentElement ||
+          node.parentNode;
+        if (row && row.style && row.style.display !== "none") {
+          row.style.display = "none";
+          count++;
+        }
+      }
+    }
+    if (node.shadowRoot) count += this.hideAttributesInTree(node.shadowRoot);
+    const children = node.childNodes || [];
+    for (let i = 0; i < children.length; i++) count += this.hideAttributesInTree(children[i]);
+    return count;
+  },
+
+  // Filter the rendered DOM of the Tools > States page (/config/tools/state) and of
+  // more-info dialogs: redact media signatures and hide configured attribute rows.
+  // Uses a MutationObserver so it works regardless of the page's element tag; shadow
+  // roots are watched too. hass.states is untouched, so cards and entity pictures
+  // keep the full signed URL.
+  installUiFilterHook() {
+    window.customUI.hideAttributeNames = (HideAttributes || []).map((s) =>
+      String(s).trim().toLowerCase()
+    );
+    const onStatesPage = () =>
+      location.pathname === "/config/tools/state" ||
+      location.pathname.startsWith("/config/tools/state/");
+    const ancestorDialog = (node) => {
+      let r = node;
+      while (r) {
+        if (r.tagName === "HA-MORE-INFO-DIALOG") return r;
+        r = r.parentNode || r.host || null;
+      }
+      return null;
+    };
+    const inScope = (node) => onStatesPage() || !!ancestorDialog(node);
     const observedRoots = new WeakSet();
+    const moreInfoDialogs = new Set();
     let observer;
+    // Recurse into every child AND every shadow root, even already-observed ones, so
+    // nested shadow roots created before the hook installed are registered too.
     const watchShadowRoots = (node) => {
-      if (node.shadowRoot && !observedRoots.has(node.shadowRoot)) {
-        observedRoots.add(node.shadowRoot);
-        observer.observe(node.shadowRoot, { childList: true, subtree: true, characterData: true });
+      if (node.shadowRoot) {
+        if (!observedRoots.has(node.shadowRoot)) {
+          observedRoots.add(node.shadowRoot);
+          observer.observe(node.shadowRoot, { childList: true, subtree: true, characterData: true });
+        }
+        watchShadowRoots(node.shadowRoot);
       }
       const kids = node.childNodes || [];
       for (let i = 0; i < kids.length; i++) watchShadowRoots(kids[i]);
     };
     const scan = (root) => {
-      const n = window.customUI.redactSignaturesInTree(root);
-      if (window.customUI.debug && n > 0) {
-        console.log(`[custom-ui] redacted ${n} media signature(s) in dev tools view`);
+      const a = window.customUI.redactSignaturesInTree(root);
+      const b = window.customUI.hideAttributesInTree(root);
+      if (window.customUI.debug && (a > 0 || b > 0)) {
+        console.log(`[custom-ui] filtered view: ${a} signature(s), ${b} attribute row(s)`);
       }
     };
     observer = new MutationObserver((muts) => {
-      if (!onDevTools()) return;
       for (const m of muts) {
+        const target = m.target;
+        if (!inScope(target)) continue;
         if (m.type === "characterData") {
-          scan(m.target);
+          scan(target);
         }
         if (m.addedNodes) {
           m.addedNodes.forEach((n) => {
             if (n.nodeType !== 1 && n.nodeType !== 3) return;
-            scan(n);
+            const dlg = ancestorDialog(n);
+            if (dlg) moreInfoDialogs.add(dlg);
+            if (inScope(n)) scan(n);
             if (n.nodeType === 1) watchShadowRoots(n);
           });
         }
@@ -475,7 +546,7 @@ window.customUI = {
     });
     observer.observe(document.documentElement, { childList: true, subtree: true, characterData: true });
     // Observe every shadow root the moment it is created, so text rendered inside a
-    // freshly attached root is redacted in the same microtask, before first paint
+    // freshly attached root is filtered in the same microtask, before first paint
     // (kills the brief flash of the full signature).
     const originalAttachShadow = Element.prototype.attachShadow;
     Element.prototype.attachShadow = function patchedAttachShadow(init) {
@@ -486,18 +557,26 @@ window.customUI = {
       }
       return root;
     };
-    // Fallback rescan: some pages render text after the mutation fired (code editors),
-    // so sweep the whole tree once a second while a dev-tools page is open.
-    // Off-route this only costs a pathname check.
+    // Fallback rescan once a second: states page when its route is active, plus any
+    // more-info dialog currently open. Off-scope this only costs a pathname check.
     setInterval(() => {
-      if (!onDevTools()) return;
-      scan(document.documentElement);
-      watchShadowRoots(document.documentElement);
+      if (onStatesPage()) {
+        scan(document.documentElement);
+        watchShadowRoots(document.documentElement);
+      }
+      for (const dlg of moreInfoDialogs) {
+        if (!dlg.isConnected) {
+          moreInfoDialogs.delete(dlg);
+          continue;
+        }
+        scan(dlg.shadowRoot || dlg);
+        watchShadowRoots(dlg.shadowRoot || dlg);
+      }
     }, 1000);
     if (window.customUI.debug) {
-      console.log("[custom-ui] dev-tools signature redaction installed");
+      console.log("[custom-ui] states/more-info filter installed");
     }
-    if (onDevTools()) {
+    if (onStatesPage()) {
       scan(document.documentElement);
       watchShadowRoots(document.documentElement);
     }
@@ -510,7 +589,7 @@ window.customUI = {
     this.installButtonCardStylingHook();
     this.installTileCardStylingHook();
     this.installStateBadgeStylingHook();
-    this.installStatesPageHook();
+    this.installUiFilterHook();
   },
 
   async init() {
