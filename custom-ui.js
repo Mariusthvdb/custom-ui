@@ -1,6 +1,6 @@
 // === Meta ===
 const Name = "Custom-ui";
-const Version = "20261217-beta5-i";
+const Version = "20261217-beta5-j";
 const Description = "add attributes icon_color, templates and media-source support";
 const Url = "https://github.com/Mariusthvdb/custom-ui";
 
@@ -551,7 +551,8 @@ window.customUI = {
   },
 
   // Filter the rendered DOM of the Tools > States page (/config/tools/state) and of
-  // more-info dialogs: redact media signatures and hide configured attribute rows.
+  // more-info dialogs: redact media signatures in both; hide configured attribute
+  // rows (hide_attributes) in more-info only — the states page shows all attributes.
   // Uses a MutationObserver so it works regardless of the page's element tag; shadow
   // roots are watched too. hass.states is untouched, so cards and entity pictures
   // keep the full signed URL.
@@ -585,9 +586,11 @@ window.customUI = {
       const kids = node.childNodes || [];
       for (let i = 0; i < kids.length; i++) watchShadowRoots(kids[i]);
     };
-    const scan = (root) => {
+    // allowHide: attribute-row hiding is more-info only; the states page always
+    // shows all attributes. Signature redaction applies in both.
+    const scan = (root, allowHide) => {
       const a = window.customUI.redactSignaturesInTree(root);
-      const b = window.customUI.hideAttributesInTree(root);
+      const b = allowHide ? window.customUI.hideAttributesInTree(root) : 0;
       if (window.customUI.debug && (a > 0 || b > 0)) {
         console.log(`[custom-ui] filtered view: ${a} signature(s), ${b} attribute row(s)`);
       }
@@ -597,14 +600,14 @@ window.customUI = {
         const target = m.target;
         if (!inScope(target)) continue;
         if (m.type === "characterData") {
-          scan(target);
+          scan(target, !!ancestorDialog(target));
         }
         if (m.addedNodes) {
           m.addedNodes.forEach((n) => {
             if (n.nodeType !== 1 && n.nodeType !== 3) return;
             const dlg = ancestorDialog(n);
             if (dlg) moreInfoDialogs.add(dlg);
-            if (inScope(n)) scan(n);
+            if (inScope(n)) scan(n, !!dlg);
             if (n.nodeType === 1) watchShadowRoots(n);
           });
         }
@@ -628,7 +631,7 @@ window.customUI = {
     setInterval(() => {
       window.customUI.refreshHideAttributes();
       if (onStatesPage()) {
-        scan(document.documentElement);
+        scan(document.documentElement, false);
         watchShadowRoots(document.documentElement);
       }
       for (const dlg of moreInfoDialogs) {
@@ -636,7 +639,7 @@ window.customUI = {
           moreInfoDialogs.delete(dlg);
           continue;
         }
-        scan(dlg.shadowRoot || dlg);
+        scan(dlg.shadowRoot || dlg, true);
         watchShadowRoots(dlg.shadowRoot || dlg);
       }
     }, 1000);
@@ -644,7 +647,7 @@ window.customUI = {
       console.log("[custom-ui] states/more-info filter installed");
     }
     if (onStatesPage()) {
-      scan(document.documentElement);
+      scan(document.documentElement, false);
       watchShadowRoots(document.documentElement);
     }
   },
