@@ -4,9 +4,9 @@ const Version = "20261217-beta5";
 const Description = "add attributes icon_color, templates and media-source support";
 const Url = "https://github.com/Mariusthvdb/custom-ui";
 
-// custom-ui's own attribute(s) hidden in more-info dialogs (display-only;
-// hass.states is never modified). Fixed list, no YAML options.
-const HideCustomUiTemplates = ["templates"];
+// custom-ui's own attribute hidden in more-info dialogs (display-only;
+// hass.states is never modified). Fixed, no YAML options.
+const HideCustomUiTemplates = "templates";
 
 console.groupCollapsed(
   `%c ${Name} ${Version} is installed \n%c ${Description} `,
@@ -453,20 +453,14 @@ window.customUI = {
     return count;
   },
 
-  // Fixed hide list from the HideCustomUiTemplates const. No YAML options, no toggles.
-  initHideAttributes() {
-    this.hideCustomUiTemplates = new Set(
-      (HideCustomUiTemplates || []).map((s) => String(s).trim().toLowerCase())
-    );
-  },
-
-  // Hide rows whose key label matches the fixed hide list, e.g. the big `templates`
-  // block in more-info. Display-only. A "key label" is any element whose own direct
-  // text (ignoring child elements like icons or nested spans) equals the attribute name.
+  // Hide the row whose key label is custom-ui's own `templates` attribute, e.g. the
+  // big `templates` block in more-info. Display-only. A "key label" is any element
+  // whose own direct text (ignoring child elements like icons or nested spans) equals
+  // the attribute name.
   hideAttributesInTree(node) {
-    const hide = window.customUI.hideCustomUiTemplates;
+    const hide = String(HideCustomUiTemplates || "").trim().toLowerCase();
     let count = 0;
-    if (node.nodeType === 1 && hide && hide.size) {
+    if (node.nodeType === 1 && hide) {
       const kids = Array.from(node.childNodes || []);
       const label = kids
         .filter((c) => c.nodeType === 3)
@@ -474,7 +468,7 @@ window.customUI = {
         .join("")
         .trim()
         .toLowerCase();
-      if (label && hide.has(label)) {
+      if (label && label === hide) {
           // the row is the nearest ancestor holding key + value (>= 2 element
           // children), capped a few levels up so we never hide a big container
           let row =
@@ -513,7 +507,6 @@ window.customUI = {
   // roots are watched too. hass.states is untouched, so cards and entity pictures
   // keep the full signed URL.
   installUiFilterHook() {
-    window.customUI.initHideAttributes();
     const onStatesPage = () =>
       location.pathname === "/config/tools/state" ||
       location.pathname.startsWith("/config/tools/state/");
