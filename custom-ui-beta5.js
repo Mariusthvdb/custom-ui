@@ -274,12 +274,15 @@ window.customUI = {
               states[key] = newEntity;
               statesUpdated = true;
               changedEntities.push(entity.entity_id);
-            } else if (previousEntity && states[key] !== previousEntity) {
-              // Output unchanged: keep the previously applied object so its identity
-              // — and with it card re-renders — stays stable across updates.
-              states[key] = previousEntity;
+            } else if (states[key] !== previousEntity) {
+              // Template output unchanged, but the incoming entity is a new object
+              // (state or other attributes changed): apply it with templates evaluated,
+              // so real state updates are never dropped.
+              states[key] = newEntity;
               statesUpdated = true;
             }
+            // Otherwise HA reused the previous object and the template output is
+            // unchanged: keep the previously applied object for stable identity.
           }
 
           if (window.customUI.debug && changedEntities.length > 0) {
@@ -436,11 +439,17 @@ window.customUI = {
       (node.nodeValue.includes("authSig=") || node.nodeValue.includes("signature=")) &&
       !this.isEditableNode(node)
     ) {
-      // Drop the whole query string when it carries a signature, so a signed media
-      // URL displays as just its path: /media/local/x.png?authSig=... -> /media/local/x.png
-      const redacted = node.nodeValue.replace(
-        /\?[^#\s"';]*\b(authSig|signature)=[^#\s"';]*/gi,
-        ""
+      // Drop the whole query string when it carries a signature parameter, so a signed
+      // media URL displays as just its path: /media/local/x.png?authSig=... ->
+      // /media/local/x.png. The parameter name must match exactly (a param like
+      // x-signature= is left alone) and a #fragment is never part of the query match.
+      const redacted = node.nodeValue.replace(/\?[^\s"'#;]*/g, (query) =>
+        query
+          .slice(1)
+          .split("&")
+          .some((p) => /^(authSig|signature)=/i.test(p))
+          ? ""
+          : query
       );
       if (redacted !== node.nodeValue) {
         node.nodeValue = redacted;
