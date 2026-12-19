@@ -1,6 +1,6 @@
 // === Meta ===
 const Name = "Custom-ui";
-const Version = "20261217-beta5-w";
+const Version = "20261217-beta5-x";
 const Description = "add attributes icon_color, templates and media-source support";
 const Url = "https://github.com/Mariusthvdb/custom-ui";
 
@@ -669,11 +669,34 @@ window.customUI = {
         // leaf element whose text starts with a hidden "key:" line (the states table
         // renders each attribute as its own element) — hide the whole entry
         const own = kids.map((c) => c.nodeValue || "").join("");
-        const firstKey = keyOf(own.split("\n")[0]);
+        const firstLine = own.split("\n")[0];
+        const firstKey = keyOf(firstLine);
         if (firstKey && (hideAll || hide.has(firstKey)) && own.trim() !== "") {
           if (node.style && node.style.display !== "none") {
             node.style.display = "none";
             count++;
+          }
+          // block value (key line ends with ":"): the value may live in following
+          // sibling nodes — hide those too, until the next real attribute line
+          const m = firstLine.match(keyLineRe);
+          const rest = m ? firstLine.slice(m[0].length) : "";
+          if (rest.trim() === "" && node.parentNode) {
+            const all = Array.from(node.parentNode.childNodes || []);
+            for (let j = all.indexOf(node) + 1; j < all.length; j++) {
+              const sib = all[j];
+              const txt = sib.nodeType === 3 ? sib.nodeValue || "" : sib.textContent || "";
+              const first = txt.split("\n")[0];
+              const isContinuation =
+                txt.trim() === "" ||
+                /^[ \t]/.test(first) ||
+                /:\s*[>|][+-]?\s*$/.test(first);
+              if (!isContinuation) break;
+              if (sib.nodeType === 3) sib.nodeValue = "";
+              else if (sib.style && sib.style.display !== "none") {
+                sib.style.display = "none";
+                count++;
+              }
+            }
           }
         }
       }
