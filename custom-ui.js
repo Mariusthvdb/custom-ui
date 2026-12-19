@@ -1,6 +1,6 @@
 // === Meta ===
 const Name = "Custom-ui";
-const Version = "20261217-beta5-u";
+const Version = "20261217-beta5-v";
 const Description = "add attributes icon_color, templates and media-source support";
 const Url = "https://github.com/Mariusthvdb/custom-ui";
 
@@ -836,6 +836,21 @@ window.customUI = {
       scan(document.documentElement, false);
       watchShadowRoots(document.documentElement);
     }
+  },
+
+  // Toggle the global hide_custom-ui switch from the browser console, same mechanism
+  // as HA's own debug toggle (localStorage key "hideCustomUi"):
+  //   customUI.setHideCustomUi(true)   // on
+  //   customUI.setHideCustomUi(false)  // off
+  setHideCustomUi(on) {
+    try {
+      if (on) localStorage.setItem("hideCustomUi", "1");
+      else localStorage.removeItem("hideCustomUi");
+    } catch (e) {
+      /* ignore */
+    }
+    this.refreshHideAttributes();
+    return !!this.hideCustomUi;
   },
 
   // Debug helper: run `customUI.debugDump()` in the browser console with a more-info
