@@ -1,6 +1,6 @@
 // === Meta ===
 const Name = "Custom-ui";
-const Version = "20261217-beta5-j";
+const Version = "20261217-beta5-k";
 const Description = "add attributes icon_color, templates and media-source support";
 const Url = "https://github.com/Mariusthvdb/custom-ui";
 
@@ -504,22 +504,21 @@ window.customUI = {
 
   // Hide rows whose key label matches the hide list (the old `hide_attributes`),
   // e.g. the big `templates` block in more-info. Display-only. A "key label" is any
-  // leaf element (no element children) whose trimmed text equals the attribute name,
-  // so wrapping markup around the label doesn't matter.
+  // element whose own direct text (ignoring child elements like icons or nested
+  // spans) equals the attribute name.
   hideAttributesInTree(node) {
     const hide = window.customUI.hideAttributeNames;
     const hideAll = !!window.customUI.hideAllAttributes;
     let count = 0;
     if (node.nodeType === 1 && (hideAll || (hide && hide.size))) {
       const kids = node.childNodes || [];
-      const hasElementChild = kids.some((c) => c.nodeType === 1);
-      if (!hasElementChild) {
-        const raw =
-          node.textContent != null
-            ? node.textContent
-            : kids.map((c) => c.nodeValue || "").join("");
-        const label = String(raw).trim().toLowerCase();
-        if (label && (hideAll || hide.has(label))) {
+      const label = kids
+        .filter((c) => c.nodeType === 3)
+        .map((c) => c.nodeValue || "")
+        .join("")
+        .trim()
+        .toLowerCase();
+      if (label && (hideAll || hide.has(label))) {
           // the row is the nearest ancestor holding key + value (>= 2 element
           // children), capped a few levels up so we never hide a big container
           let row =
@@ -541,7 +540,6 @@ window.customUI = {
             row.style.display = "none";
             count++;
           }
-        }
       }
     }
     if (node.shadowRoot) count += this.hideAttributesInTree(node.shadowRoot);
