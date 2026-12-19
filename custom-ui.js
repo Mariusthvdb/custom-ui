@@ -1,6 +1,6 @@
 // === Meta ===
 const Name = "Custom-ui";
-const Version = "20261217-beta5-g";
+const Version = "20261217-beta5-h";
 const Description = "add attributes icon_color, templates and media-source support";
 const Url = "https://github.com/Mariusthvdb/custom-ui";
 
@@ -444,9 +444,11 @@ window.customUI = {
       (node.nodeValue.includes("authSig=") || node.nodeValue.includes("signature=")) &&
       !this.isEditableNode(node)
     ) {
+      // Drop the whole query string when it carries a signature, so a signed media
+      // URL displays as just its path: /media/local/x.png?authSig=... -> /media/local/x.png
       const redacted = node.nodeValue.replace(
-        /([?;&])(authSig|signature)=[^;&\s"'#]+/g,
-        "$1$2=…"
+        /\?[^#\s"';]*\b(authSig|signature)=[^#\s"';]*/gi,
+        ""
       );
       if (redacted !== node.nodeValue) {
         node.nodeValue = redacted;
