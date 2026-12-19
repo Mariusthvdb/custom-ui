@@ -1,6 +1,6 @@
 // === Meta ===
 const Name = "Custom-ui";
-const Version = "20261217-beta5-m";
+const Version = "20261217-beta5-n";
 const Description = "add attributes icon_color, templates and media-source support";
 const Url = "https://github.com/Mariusthvdb/custom-ui";
 
@@ -511,7 +511,7 @@ window.customUI = {
     const hideAll = !!window.customUI.hideAllAttributes;
     let count = 0;
     if (node.nodeType === 1 && (hideAll || (hide && hide.size))) {
-      const kids = node.childNodes || [];
+      const kids = Array.from(node.childNodes || []);
       const label = kids
         .filter((c) => c.nodeType === 3)
         .map((c) => c.nodeValue || "")
@@ -528,7 +528,7 @@ window.customUI = {
           if (!row) {
             let p = node.parentElement || node.parentNode;
             for (let depth = 0; p && p.nodeType === 1 && depth < 4; depth++) {
-              const elCount = (p.childNodes || []).filter((c) => c.nodeType === 1).length;
+              const elCount = Array.from(p.childNodes || []).filter((c) => c.nodeType === 1).length;
               if (elCount >= 2) {
                 row = p;
                 break;
@@ -601,20 +601,25 @@ window.customUI = {
       }
     };
     observer = new MutationObserver((muts) => {
+      // one bad node must never abort the rest of the batch
       for (const m of muts) {
-        const target = m.target;
-        if (!inScope(target)) continue;
-        if (m.type === "characterData") {
-          scan(target, !!ancestorDialog(target));
-        }
-        if (m.addedNodes) {
-          m.addedNodes.forEach((n) => {
-            if (n.nodeType !== 1 && n.nodeType !== 3) return;
-            const dlg = ancestorDialog(n);
-            if (dlg) moreInfoDialogs.add(dlg);
-            if (inScope(n)) scan(n, !!dlg);
-            if (n.nodeType === 1) watchShadowRoots(n);
-          });
+        try {
+          const target = m.target;
+          if (!inScope(target)) continue;
+          if (m.type === "characterData") {
+            scan(target, !!ancestorDialog(target));
+          }
+          if (m.addedNodes) {
+            m.addedNodes.forEach((n) => {
+              if (n.nodeType !== 1 && n.nodeType !== 3) return;
+              const dlg = ancestorDialog(n);
+              if (dlg) moreInfoDialogs.add(dlg);
+              if (inScope(n)) scan(n, !!dlg);
+              if (n.nodeType === 1) watchShadowRoots(n);
+            });
+          }
+        } catch (e) {
+          if (window.customUI.debug) console.warn("[custom-ui] filter skipped a node:", e);
         }
       }
     });
@@ -634,18 +639,22 @@ window.customUI = {
     // Fallback rescan once a second: states page when its route is active, plus any
     // more-info dialog currently open. Off-scope this only costs a pathname check.
     setInterval(() => {
-      window.customUI.refreshHideAttributes();
-      if (onStatesPage()) {
-        scan(document.documentElement, false);
-        watchShadowRoots(document.documentElement);
-      }
-      for (const dlg of moreInfoDialogs) {
-        if (!dlg.isConnected) {
-          moreInfoDialogs.delete(dlg);
-          continue;
+      try {
+        window.customUI.refreshHideAttributes();
+        if (onStatesPage()) {
+          scan(document.documentElement, false);
+          watchShadowRoots(document.documentElement);
         }
-        scan(dlg.shadowRoot || dlg, true);
-        watchShadowRoots(dlg.shadowRoot || dlg);
+        for (const dlg of moreInfoDialogs) {
+          if (!dlg.isConnected) {
+            moreInfoDialogs.delete(dlg);
+            continue;
+          }
+          scan(dlg.shadowRoot || dlg, true);
+          watchShadowRoots(dlg.shadowRoot || dlg);
+        }
+      } catch (e) {
+        if (window.customUI.debug) console.warn("[custom-ui] fallback sweep skipped:", e);
       }
     }, 1000);
     if (window.customUI.debug) {
