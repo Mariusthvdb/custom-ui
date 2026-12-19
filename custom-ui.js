@@ -1,6 +1,6 @@
 // === Meta ===
 const Name = "Custom-ui";
-const Version = "20261217-beta5-v";
+const Version = "20261217-beta5-w";
 const Description = "add attributes icon_color, templates and media-source support";
 const Url = "https://github.com/Mariusthvdb/custom-ui";
 
@@ -724,6 +724,14 @@ window.customUI = {
   // keep the full signed URL.
   installUiFilterHook() {
     window.customUI.refreshHideAttributes();
+    // fire-dom-event hook: toggles (or sets, via detail.on) the global hide switch
+    window.addEventListener("custom-ui:toggle-hide-custom-ui", (ev) => {
+      const on = ev?.detail?.on != null ? !!ev.detail.on : !window.customUI.hideCustomUi;
+      window.customUI.setHideCustomUi(on);
+      if (window.customUI.debug) {
+        console.log(`[custom-ui] hide_custom-ui ${on ? "ON" : "OFF"} (DOM event)`);
+      }
+    });
     const onStatesPage = () =>
       location.pathname === "/config/tools/state" ||
       location.pathname.startsWith("/config/tools/state/");
@@ -842,6 +850,9 @@ window.customUI = {
   // as HA's own debug toggle (localStorage key "hideCustomUi"):
   //   customUI.setHideCustomUi(true)   // on
   //   customUI.setHideCustomUi(false)  // off
+  // ...or from a Lovelace button via fire-dom-event:
+  //   action: fire-dom-event
+  //   event_type: custom-ui:toggle-hide-custom-ui     # optional detail: { on: true|false }
   setHideCustomUi(on) {
     try {
       if (on) localStorage.setItem("hideCustomUi", "1");
