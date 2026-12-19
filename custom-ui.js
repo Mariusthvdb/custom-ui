@@ -1,6 +1,6 @@
 // === Meta ===
 const Name = "Custom-ui";
-const Version = "20261217-beta5-k";
+const Version = "20261217-beta5-l";
 const Description = "add attributes icon_color, templates and media-source support";
 const Url = "https://github.com/Mariusthvdb/custom-ui";
 
@@ -522,7 +522,8 @@ window.customUI = {
           // the row is the nearest ancestor holding key + value (>= 2 element
           // children), capped a few levels up so we never hide a big container
           let row =
-            (node.closest && (node.closest("tr") || node.closest("[role='row']"))) ||
+            (node.closest &&
+              node.closest("tr, [role='row'], ha-list-item-base, ha-list-item-button")) ||
             null;
           if (!row) {
             let p = node.parentElement || node.parentNode;
@@ -585,10 +586,16 @@ window.customUI = {
       for (let i = 0; i < kids.length; i++) watchShadowRoots(kids[i]);
     };
     // allowHide: attribute-row hiding is more-info only; the states page always
-    // shows all attributes. Signature redaction applies in both.
+    // shows all attributes. Signature redaction applies in both. When the scanned
+    // node is a text node (Lit often adds bare text nodes), the hide pass inspects
+    // its parent element, which holds the label text.
     const scan = (root, allowHide) => {
       const a = window.customUI.redactSignaturesInTree(root);
-      const b = allowHide ? window.customUI.hideAttributesInTree(root) : 0;
+      const b = allowHide
+        ? window.customUI.hideAttributesInTree(
+            root.nodeType === 3 ? root.parentNode || root : root
+          )
+        : 0;
       if (window.customUI.debug && (a > 0 || b > 0)) {
         console.log(`[custom-ui] filtered view: ${a} signature(s), ${b} attribute row(s)`);
       }
