@@ -1,6 +1,6 @@
 // === Meta ===
 const Name = "Custom-ui";
-const Version = "20261217-beta5-t";
+const Version = "20261217-beta5-u";
 const Description = "add attributes icon_color, templates and media-source support";
 const Url = "https://github.com/Mariusthvdb/custom-ui";
 
@@ -27,8 +27,9 @@ const HideAttributesInStates = true;
 
 // The one fixed GLOBAL option: hide the custom-ui bookkeeping attributes (templates,
 // hide_attributes, hide_custom-ui itself, ...) everywhere — more-info AND the Tools >
-// States column. Set true once here; no need to put hide_custom-ui on every entity
-// (though an entity attribute hide_custom-ui: true also turns it on globally).
+// States column. Set true once here, or toggle per browser via localStorage key
+// "hideCustomUi" (same pattern as HA's debugConnection toggle), or set the entity
+// attribute hide_custom-ui: true on any single entity.
 const HideCustomUi = false;
 
 console.groupCollapsed(
@@ -494,6 +495,12 @@ window.customUI = {
     globalNames.delete("*");
     const hideByEntity = new Map();
     let hideCustomUi = !!HideCustomUi;
+    try {
+      // browser toggle, like HA's own debugConnection setting
+      if (localStorage.getItem("hideCustomUi")) hideCustomUi = true;
+    } catch (e) {
+      /* ignore */
+    }
     let userHideAttributes = false;
     try {
       const main = this.lightOrShadow(document, "home-assistant");
