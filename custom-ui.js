@@ -1,6 +1,6 @@
 // === Meta ===
 const Name = "Custom-ui";
-const Version = "20261219 beta5";
+const Version = "20261219 beta6";
 const Description = "add attributes icon_color, templates and media-source support";
 const Url = "https://github.com/Mariusthvdb/custom-ui";
 
@@ -270,19 +270,33 @@ window.customUI = {
                 JSON.stringify(newEntity.attributes[templateKey])
             );
 
-            if (changed) {
+            // Compare the RAW incoming entity against the raw values of the previously
+            // applied one (untemplated_* hold the raw state/attributes). Object
+            // identity can't be used: the incoming raw object is never the applied one.
+            const prevRawState = previousEntity
+              ? previousEntity.untemplated_state ?? previousEntity.state
+              : undefined;
+            const prevRawAttrs = previousEntity
+              ? previousEntity.untemplated_attributes ?? previousEntity.attributes
+              : undefined;
+            const rawChanged =
+              !previousEntity ||
+              entity.state !== prevRawState ||
+              JSON.stringify(entity.attributes) !== JSON.stringify(prevRawAttrs);
+
+            if (changed || rawChanged) {
+              // Apply the incoming entity with templates evaluated, so real state
+              // updates are never dropped.
               states[key] = newEntity;
               statesUpdated = true;
-              changedEntities.push(entity.entity_id);
+              if (changed) changedEntities.push(entity.entity_id);
             } else if (states[key] !== previousEntity) {
-              // Template output unchanged, but the incoming entity is a new object
-              // (state or other attributes changed): apply it with templates evaluated,
-              // so real state updates are never dropped.
-              states[key] = newEntity;
+              // Content unchanged but the incoming raw object replaced the applied one
+              // in the merged states: restore the previously applied object for stable
+              // identity, so cards don't re-render on every hass update.
+              states[key] = previousEntity;
               statesUpdated = true;
             }
-            // Otherwise HA reused the previous object and the template output is
-            // unchanged: keep the previously applied object for stable identity.
           }
 
           if (window.customUI.debug && changedEntities.length > 0) {
