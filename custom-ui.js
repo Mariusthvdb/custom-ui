@@ -1,6 +1,6 @@
 // === Meta ===
 const Name = "Custom-ui";
-const Version = "20261217-beta5-y";
+const Version = "20261217-beta5-z";
 const Description = "add attributes icon_color, templates and media-source support";
 const Url = "https://github.com/Mariusthvdb/custom-ui";
 
@@ -751,14 +751,26 @@ window.customUI = {
   // keep the full signed URL.
   installUiFilterHook() {
     window.customUI.refreshHideAttributes();
-    // fire-dom-event hook: toggles (or sets, via detail.on) the global hide switch
-    window.addEventListener("custom-ui:toggle-hide-custom-ui", (ev) => {
-      const on = ev?.detail?.on != null ? !!ev.detail.on : !window.customUI.hideCustomUi;
+    // fire-dom-event hook: toggles (or sets, via detail.on) the global hide switch.
+    // HA core's fire-dom-event action always fires "ll-custom" with the action
+    // config as detail (event_type is NOT a real event name there), so we listen for
+    // both ll-custom (matching detail.event_type) and the literal event name.
+    const onHideToggleEvent = (ev) => {
+      const d = ev?.detail || {};
+      const matches =
+        ev.type === "custom-ui:toggle-hide-custom-ui" ||
+        d.event_type === "custom-ui:toggle-hide-custom-ui" ||
+        d.customUiToggleHide === true;
+      if (!matches) return;
+      const onRaw = d.on != null ? d.on : d.data && d.data.on;
+      const on = onRaw != null ? !!onRaw : !window.customUI.hideCustomUi;
       window.customUI.setHideCustomUi(on);
       if (window.customUI.debug) {
         console.log(`[custom-ui] hide_custom-ui ${on ? "ON" : "OFF"} (DOM event)`);
       }
-    });
+    };
+    window.addEventListener("custom-ui:toggle-hide-custom-ui", onHideToggleEvent);
+    window.addEventListener("ll-custom", onHideToggleEvent);
     const onStatesPage = () =>
       location.pathname === "/config/tools/state" ||
       location.pathname.startsWith("/config/tools/state/");
