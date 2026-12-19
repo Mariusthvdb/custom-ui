@@ -1,6 +1,6 @@
 // === Meta ===
 const Name = "Custom-ui";
-const Version = "20261217-beta5-x";
+const Version = "20261217-beta5-y";
 const Description = "add attributes icon_color, templates and media-source support";
 const Url = "https://github.com/Mariusthvdb/custom-ui";
 
@@ -551,11 +551,15 @@ window.customUI = {
     for (const set of hideByEntity.values()) for (const n of set) this.hideAttributeNames.add(n);
     this.hideAllAttributes = hideAll;
     if (this.debug) {
-      console.log(
-        `[custom-ui] hide list: ${[...globalNames].join(", ") || "(none)"}` +
-          (hideByEntity.size ? ` | per-entity: ${hideByEntity.size} entities` : "") +
-          (hideCustomUi ? " | hide_custom-ui ON" : "")
-      );
+      const sig = `${[...globalNames].join(",")}|${hideByEntity.size}|${hideCustomUi}`;
+      if (sig !== this._lastHideSig) {
+        this._lastHideSig = sig;
+        console.log(
+          `[custom-ui] hide list: ${[...globalNames].join(", ") || "(none)"}` +
+            (hideByEntity.size ? ` | per-entity: ${hideByEntity.size} entities` : "") +
+            (hideCustomUi ? " | hide_custom-ui ON" : "")
+        );
+      }
     }
   },
 
