@@ -1,6 +1,6 @@
 // === Meta ===
 const Name = "Custom-ui";
-const Version = "20261219 beta6";
+const Version = "20261219 beta7";
 const Description = "add attributes icon_color, templates and media-source support";
 const Url = "https://github.com/Mariusthvdb/custom-ui";
 
@@ -271,8 +271,12 @@ window.customUI = {
             );
 
             // Compare the RAW incoming entity against the raw values of the previously
-            // applied one (untemplated_* hold the raw state/attributes). Object
-            // identity can't be used: the incoming raw object is never the applied one.
+            // applied one. The incoming object may itself be an already-templated entity
+            // (merged states carry those), so normalize through untemplated_* on both
+            // sides; object identity can't be used. Include last_changed/last_updated/
+            // context so repeated state reports with fresh timestamps are preserved.
+            const rawState = entity.untemplated_state ?? entity.state;
+            const rawAttrs = entity.untemplated_attributes ?? entity.attributes;
             const prevRawState = previousEntity
               ? previousEntity.untemplated_state ?? previousEntity.state
               : undefined;
@@ -281,8 +285,11 @@ window.customUI = {
               : undefined;
             const rawChanged =
               !previousEntity ||
-              entity.state !== prevRawState ||
-              JSON.stringify(entity.attributes) !== JSON.stringify(prevRawAttrs);
+              rawState !== prevRawState ||
+              JSON.stringify(rawAttrs) !== JSON.stringify(prevRawAttrs) ||
+              entity.last_changed !== previousEntity.last_changed ||
+              entity.last_updated !== previousEntity.last_updated ||
+              JSON.stringify(entity.context) !== JSON.stringify(previousEntity.context);
 
             if (changed || rawChanged) {
               // Apply the incoming entity with templates evaluated, so real state
