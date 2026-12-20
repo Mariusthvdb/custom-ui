@@ -25,10 +25,12 @@ ______
 
 We can 
 [customize entities in core Home Assistant](https://www.home-assistant.io/docs/configuration/customizing-entities/). 
-However, this is rather limited. Two of the most important features Custom-ui offers on top of the 
-core customization are support for:
-* **Templates** 
+However, this is rather limited. Three of the most important features Custom-ui offers on top of the core customization are support for:
+
+* **Templates**
 * **icon_color** attribute.
+* **Signed `media_source` URLs.** Home Assistant serves local media through short-lived, signed URLs, and several stock frontend elements cannot resolve `media-source://` URIs on their own; some even fetch them as plain images, which counts as a failed login attempt and can get your IP banned. Custom-ui resolves these URIs through the authenticated frontend so entity pictures (and other `media_source` references) render securely. See [What's new in the beta](#what-is-new-in-the-beta-to-be-released).
+
 
 We can use these features **globally** in our Home Assistant configuration and thus create extremely powerful yet 
 very compact customizations. Check the [examples](EXAMPLES.md) how.
@@ -76,22 +78,37 @@ Since Home Assistant 2026.11, HACS is built in as the Marketplace (Settings > Ma
 
 The Marketplace serves `custom-ui.js` (the 2026 build) and requires HA 2026.1 or newer (see `hacs.json`); on older HA versions this repository is not listed in the Marketplace — install `legacy/custom-ui.js` manually as described above.
 
-### Debug logging
+## What's new in the beta (to be released)
 
-`custom-ui.js` disables debug logs by default; the startup banner and warnings are still emitted. To see debug logs in a specific browser, enable the HA frontend debug toggle there: open your Home Assistant instance and go to **Settings → Tools → Debug** (URL path `/config/tools/debug`; see the [HA Tools docs](https://www.home-assistant.io/docs/tools/dev-tools/)) and turn on the request/response observation toggle. That sets `localStorage.debugConnection` in that browser only, which the resource reads on every update — no reload needed for subsequent update logs.
+The current beta introduces first-class support for Home Assistant's signed `media_source` URLs, together with a set of security- and clarity-focused display filters. These features are always active once the resource is loaded; there is nothing to configure.
 
-With debug on you get `[custom-ui] hass: N | templates considered: X | evaluated: Y (...)` lines only when templates actually re-evaluate, and `icon_color` application lines. Each hook also emits a `hook installed` line if debug is enabled when it is installed; reload with debug already enabled to capture messages for previously installed hooks. Turn the toggle off to stop debug logs. (`_debugDefault: true` in the file forces debug logging on in every browser — only for development.)
+### media_source support, from a security perspective
 
+Home Assistant serves local media through short-lived, signed URLs (`/media/local/...?authSig=...`). Because these signatures act as bearer credentials for the media they point to, custom-ui now resolves `media-source://` URIs (e.g. in `entity_picture`) through the authenticated frontend instead of leaving the browser to fetch them as plain images.
 
-### Display filtering (2026 beta): authSig redaction and the hidden `templates` row 
+Why this matters:
 
-Two display-only filters are always active. They never modify `hass.states`, so cards and entity pictures keep working with the full signed URLs:
+- A plain, unauthenticated fetch of a signed URL is counted by Home Assistant as a failed login attempt; repeated fetches can trigger `ip_ban_enabled` and ban your own IP (see the [ip_ban docs](https://www.home-assistant.io/integrations/http/#ip-banning)).
+- Signatures are short-lived credentials. Anything that displays or logs them (screenshots, screen shares, copy-paste, browser history) leaks access.
+- Cards and entity pictures keep working with the full signed URLs; `hass.states` is never modified.
 
-- **Signature redaction.** On the Tools -> States page (`/config/tools/state`) and inside every more-info dialog, a URL query string that carries `authSig=`/`signature=` is cut, so a signed media URL displays as its plain path (`/media/local/x.png?authSig=...` -> `/media/local/x.png`). This is visual masking, and also a security aid: signed URLs are short-lived bearer credentials, so screenshots or screen shares of these pages will not display them. Note that Home Assistant's Copy buttons read the original value, so text copied from these pages can still contain a signature — treat it as sensitive. Editable fields (the States "Set State" editor) are never rewritten, so saving a state keeps the real value.
-- **Clean more-info.** The custom-ui bookkeeping attribute `templates` is hidden as a row in more-info dialogs, keeping the dialog to meaningful attributes such as the resolved `entity_picture`.
+Setting a `media-source://` URI on an entity is already possible in core Home Assistant, e.g. the native `picture:` option on template entities. Setting it statically elsewhere, notably `entity_picture:` under `homeassistant: customize:`, is **not** safe: unsupported stock elements fetch the URI as a plain image, and Home Assistant counts each unauthenticated fetch as a failed login attempt, which can get your IP banned (`ip_ban_enabled`). Custom-ui adds the resolution layer that makes these URIs render securely through the authenticated frontend; keep setting the URI where core allows it safely, and let custom-ui handle the rendering.
 
-If you need the raw data: turn on the frontend debug toggle (**Settings -> Tools -> Debug**) — with debug on, the HA frontend itself logs the full signed URLs — and inspect any entity in **Tools -> States**, where all attributes, including `templates`, are listed as-is (only the signature is stripped from the rendered text).
+### Signature redaction in Tools -> States and more-info
 
+On the Tools -> States page and inside every more-info dialog, any URL query string carrying `authSig=` or `signature=` is cut from the displayed text, so a signed media URL renders as its plain path (`/media/local/x.png?authSig=...` -> `/media/local/x.png`). This is display masking only: the real values are untouched, cards keep working, and editable fields (the States "Set State" editor) are never rewritten, so saving a state keeps the real value.
+
+Two caveats: Home Assistant's Copy buttons read the original value, so copied text can still contain a signature; treat it as sensitive. And this protects what you *see*; anything that re-exports attributes over the API still carries signatures.
+
+### Clean more-info dialogs
+
+The custom-ui bookkeeping attribute `templates` is now hidden entirely from more-info dialogs, so the dialog shows only meaningful attributes such as the resolved `entity_picture`. The full raw data (including `templates`) remains available in Tools -> States, with only the signature stripped from the rendered text.
+
+### Debug console updated to current
+
+The debug instructions now target the current frontend: open **Settings -> Tools -> Debug** (URL path `/config/tools/debug`) and turn on the request/response observation toggle. That sets `localStorage.debugConnection` in that browser only, which the resource reads on every update; no reload is needed for subsequent update logs.
+
+With debug on you get `[custom-ui] hass: N | templates considered: X | evaluated: Y (...)` lines only when templates actually re-evaluate, and `icon_color` application lines. Each hook emits a `hook installed` line if debug was enabled when it was installed. Turn the toggle off to stop debug logs. (`_debugDefault: true` in the file forces debug logging on in every browser; only for development.) With debug on, the HA frontend itself logs the full signed URLs, which is the supported way to inspect them during troubleshooting.
 
 ### Other installation methods
 See [INSTALLING](INSTALLING.md)
