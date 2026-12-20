@@ -1,6 +1,6 @@
 // === Meta ===
 const Name = "Custom-ui";
-const Version = "20261220 beta7";
+const Version = "20261220-beta8";
 const Description = "add attributes icon_color, templates and media-source support";
 const Url = "https://github.com/Mariusthvdb/custom-ui";
 
@@ -207,6 +207,41 @@ window.customUI = {
     };
   },
 
+  // Log which templated entities changed. The header is an expanded console group
+  // with the total, so the domain rows indent underneath it and read as part of
+  // it; a domain with more than one changed entity gets a collapsed fold holding
+  // its full list, while a single-entity domain (or a single change overall)
+  // stays a plain line that can be read at a glance. Domains are sorted by
+  // entity count, biggest first.
+  logChangedEntities(changedEntities) {
+    const header = `[custom-ui] updates: ${changedEntities.length}`;
+    if (changedEntities.length === 1) {
+      console.log(`${header} (${changedEntities[0]})`);
+      return;
+    }
+    console.group(header);
+    const byDomain = new Map();
+    for (const id of changedEntities) {
+      const domain = id.split(".")[0] || id;
+      let list = byDomain.get(domain);
+      if (!list) byDomain.set(domain, (list = []));
+      list.push(id);
+    }
+    const domains = [...byDomain.entries()].sort(
+      (a, b) => b[1].length - a[1].length || (a[0] < b[0] ? -1 : 1)
+    );
+    for (const [domain, ids] of domains) {
+      if (ids.length > 1) {
+        console.groupCollapsed(`${domain} (${ids.length})`);
+        console.log(ids.join(", "));
+        console.groupEnd();
+      } else {
+        console.log(ids[0]);
+      }
+    }
+    console.groupEnd();
+  },
+
   // Install a hook to update the states with template attributes
   installTemplateAttributesHook() {
     customElements.whenDefined("home-assistant").then(() => {
@@ -307,9 +342,7 @@ window.customUI = {
           }
 
           if (window.customUI.debug && changedEntities.length > 0) {
-            console.log(
-              `[custom-ui] template outputs changed: ${changedEntities.length} (${changedEntities.join(", ")})`
-            );
+            window.customUI.logChangedEntities(changedEntities);
           }
 
           if (statesUpdated) {
