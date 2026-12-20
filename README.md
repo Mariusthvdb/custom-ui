@@ -83,7 +83,7 @@ The Marketplace serves `custom-ui.js` (the 2026 build) and requires HA 2026.1 or
 With debug on you get `[custom-ui] hass: N | templates considered: X | evaluated: Y (...)` lines only when templates actually re-evaluate, and `icon_color` application lines. Each hook also emits a `hook installed` line if debug is enabled when it is installed; reload with debug already enabled to capture messages for previously installed hooks. Turn the toggle off to stop debug logs. (`_debugDefault: true` in the file forces debug logging on in every browser — only for development.)
 
 
-### Display filtering: authSig redaction and the hidden `templates` row
+### Display filtering (2026 beta): authSig redaction and the hidden `templates` row 
 
 Two display-only filters are always active. They never modify `hass.states`, so cards and entity pictures keep working with the full signed URLs:
 
