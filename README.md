@@ -110,7 +110,18 @@ The debug instructions now target the current frontend: open **Settings -> Tools
 
 With debug on you get:
 
-- `[custom-ui] updates: N` — an expanded console group listing which templated entities changed in that update. Domains are sorted by entity count, biggest first; a domain with more than one changed entity gets a collapsed fold (`domain (count)`) holding its full list, while a single change stays one plain line you can read at a glance.
+- `[custom-ui] updates: N` — the templated-outputs-changed log. With many templated entities this is an expanded header group with the total, and one collapsed fold per domain (only when that domain has more than one changed entity; single-entity domains stay plain lines). A single change overall is one plain line. Domains are sorted by entity count, biggest first, and nothing is dropped — expanding a domain fold still lists every entity of that domain.
+
+  ```
+  ▼ [custom-ui] updates: 224
+    ▶ scene (200)
+    ▶ sensor (19)
+    ▶ person (5)
+  ```
+
+  ```
+  [custom-ui] updates: 1 (sensor.example_c)
+  ```
 - `[custom-ui] resolved <uri> (<mime_type>)` for every `media-source://` URI the frontend resolves, `[custom-ui] could not resolve media-source ...` warnings on failure, and a warning once over 500 distinct media-source URIs have been resolved.
 - `[custom-ui] filtered view: X signature(s), Y attribute row(s)` whenever the Tools -> States / more-info filter rewrites a view, `[custom-ui] states/more-info filter installed` when the filter installs, and `[custom-ui] filter skipped a node:` / `[custom-ui] fallback sweep skipped:` warnings if a node could not be handled.
 
