@@ -589,26 +589,19 @@ window.customUI = {
       const stateBadge = customElements.get("state-badge");
       if (!stateBadge) return;
 
-      if (stateBadge.prototype?.updated) {
-        const originalUpdated = stateBadge.prototype.updated;
+      // HA rebuilds the icon style on connection and theme changes too.
+      // Apply the color before render, after HA has decided whether to show
+      // a picture, and retain other styles such as the brightness filter.
+      const originalWillUpdate = stateBadge.prototype.willUpdate;
+      if (!originalWillUpdate) return;
 
-        stateBadge.prototype.updated = function customUpdated(changedProps) {
-          if (!changedProps.has("stateObj")) {
-            return originalUpdated.call(this, changedProps);
-          }
-
-          const color = this.stateObj?.attributes?.icon_color;
-          const hasPicture = !!this.stateObj?.attributes?.entity_picture;
-
-          if (color && !hasPicture) {
-            this.style.backgroundImage = "";
-            this._showIcon = true;
-            this._iconStyle = { color };
-          }
-
-          return originalUpdated.call(this, changedProps);
-        };
-      }
+      stateBadge.prototype.willUpdate = function (changedProps) {
+        originalWillUpdate.call(this, changedProps);
+        const color = this.stateObj?.attributes?.icon_color;
+        if (this.icon && color && this._iconStyle?.color !== color) {
+          this._iconStyle = { ...this._iconStyle, color };
+        }
+      };
     });
   },
 
