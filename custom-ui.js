@@ -384,6 +384,30 @@ window.customUI = {
     return true;
   },
 
+  // Registry-aware formatters prefer the registered name over friendly_name.
+  // Respect explicit card names and only override the default for a template.
+  installNameHook(host) {
+    if (!host.hass.formatEntityName) return;
+    const update = host._updateHass;
+    host._updateHass = function (obj) {
+      const format = obj.formatEntityName;
+      if (format) {
+        obj = {
+          ...obj,
+          formatEntityName(entity, name, options) {
+            if (name == null && entity?.untemplated_attributes?.templates?.friendly_name != null &&
+                entity.attributes.friendly_name !== entity.untemplated_attributes.friendly_name) {
+              return String(entity.attributes.friendly_name ?? "");
+            }
+            return format(entity, name, options);
+          }
+        };
+      }
+      return update.call(this, obj);
+    };
+    host._updateHass({ formatEntityName: host.hass.formatEntityName });
+  },
+
   // Install a hook to update the states with template attributes
   installTemplateAttributesHook() {
     customElements.whenDefined("home-assistant").then(() => {
@@ -816,6 +840,7 @@ window.customUI = {
       this.installTemplateAttributesHook();
       queueMicrotask(() => host._updateHass({ states: host.hass.states }));
     }
+    queueMicrotask(() => this.installNameHook(host));
   },
 
   async init() {
