@@ -13,11 +13,13 @@ Custom-ui was developed a long time ago, before Home Assistant introduced the mo
 
 [Theming](https://www.home-assistant.io/integrations/frontend/#defining-themes) and the use of [state-colors](https://www.home-assistant.io/integrations/frontend/#supported-theme-variables) in the Frontend have become very powerful and should be your first choice for customizing colors based on states.
 
-If you need more, especially if you want to use templates, consider using [UIX](https://uix.lf.technology) by @dcapslock, which allows the user to modify almost anything in the Dashboard views (the Frontend).
+Home Assistant itself warns against overloading your entities with extra attributes, especially templated ones, and **actively discourages frontend plugins like custom-ui**.
 
-Only as a last resort should you consider using custom-ui, and only in those cases where you need more power and control.
+So, if you want dashboard customization, prefer core features where possible.
 
-The Home Assistant developers advise keeping your entities clean, and warn against overloading them with extra attributes, especially templated ones. **They actively discourage frontend plugins like custom-ui**: if you want dashboard customization, prefer core features and [UIX](https://uix.lf.technology) by @dcapslock where possible. Use custom-ui only when nothing else covers your case.
+If you need more, especially if you want to use templates, consider using [UIX](https://uix.lf.technology/) by @dcapslock, which allows the user to modify almost anything in the modern UI (the Frontend).
+
+Use custom-ui only when nothing else covers your use case.
 
 **So, again, only use custom-ui if you know what you are doing and if no other option is available.**
 
