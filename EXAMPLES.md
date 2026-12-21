@@ -146,7 +146,7 @@ homeassistant:
           return state === 'not_home' || state === 'unknown'
           ? path + id + '_not_home.png' : path + id + '.jpg';
 
-    light.hue_ambiance_spot_*:
+    light.garden_spot_*:
       icon: mdi:spotlight-beam
     
     device_tracker.*_bt:
@@ -248,7 +248,7 @@ homeassistant:
           return 'mdi:fridge-outline';
         <<: *state_color
     
-    sensor.synology_exceeded_max_bad_sectors_*:
+    sensor.nas_exceeded_max_bad_sectors_*:
       templates:
         icon: >
           if (state === 'True') return 'mdi:alert-circle';
@@ -257,13 +257,13 @@ homeassistant:
           if (state === 'True') return 'red';
           return 'green';
     
-    sensor.synology_status_*:
+    sensor.nas_status_*:
       templates:
         icon_color: >
           if (state === 'warning') return 'red';
           return 'green';
     
-    sensor.synology_below_min_remaining_life_*:
+    sensor.nas_below_min_remaining_life_*:
       templates:
         icon: >
           if (state == 'True') return 'mdi:alert-circle';
@@ -284,7 +284,7 @@ homeassistant:
           return 'red';
 
 # This is another fine example, and very powerful using entity_picture on state:
-    sensor.dark_sky*icon*:
+    sensor.weather*icon*:
       templates:
         entity_picture: >
           return '/local/weather/icons/' + state + '.png';
@@ -298,7 +298,7 @@ homeassistant:
 ##########################################################################################
 
   customize:
-    sensor.synology_status_volume_1:
+    sensor.nas_status_volume_1:
       templates:
         icon_color: >
           if (state === 'warning') return 'red';
@@ -415,15 +415,15 @@ homeassistant:
       templates:
         entity_picture: >
           var path = '/local/images/integrations/';
-          return state.includes('Luftdaten')
-                 ? path + 'luftdaten.png'
-                 : state.includes('Philips') ? path + 'hue.png'
+          return state.includes('Weather')
+                 ? path + 'weather.png'
+                 : state.includes('Light') ? path + 'light.png'
                  : path + state.toLowerCase() + '.png';
 
 # Dont want to use a lot of 'if' statements, but calculate based on entity? That's fine, you can use any valid
 # CCS color value, and template away:
 
-    sensor.speedtest_upload:
+    sensor.internet_upload:
       icon: mdi:arrow-up
       templates:
         icon_color: >
@@ -431,7 +431,7 @@ homeassistant:
           return 'hsl(' + hue + ',80%,50%)';
 
 # or
-    sensor.speedtest_download:
+    sensor.internet_download:
       icon: mdi:arrow-down
       templates:
         icon_color: >
