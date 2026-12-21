@@ -29,7 +29,7 @@ However, this is rather limited. Three of the most important features Custom-ui 
 
 * **Templates**
 * **icon_color** attribute.
-* **Signed `media_source` URLs.** Home Assistant serves files from your media share through short-lived, signed URLs, and several stock dashboard elements cannot handle those on their own. Custom-ui takes care of them, so entity pictures served from your media share (`/media`) render safely. See [What's new in the 20261221 release](#whats-new-in-the-20261221-release).
+* **Signed** `media_source` **URLs**.
 
 
 We can use these features **globally** in our Home Assistant configuration and thus create extremely powerful yet 
