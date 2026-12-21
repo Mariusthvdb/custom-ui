@@ -75,7 +75,7 @@ custom-ui only evaluates its own `templates` attributes (JavaScript, in the brow
   [custom-ui] icon_color updates: 1 (sensor.my_test: red -> gold)
   ```
 
-  A static `customize:` color never appears here: its value never changes, so the updates log is reserved for dynamic sources by construction. A Template integration attribute appears whenever its Jinja re-evaluates server-side; a custom-ui templated color appears whenever its template output changes. An entity losing its `icon_color` is logged as a change to `unset`.
+  A static `customize:` color never appears here: its value never changes, so the updates log is reserved for dynamic sources by construction. A Template integration attribute appears whenever its Jinja re-evaluates server-side; a custom-ui templated color appears whenever its template output changes. An entity losing its `icon_color` is logged as a change to `unset`. Tracing is as light as the other debug logs: only the incoming state payload is scanned, and templated recolorings are recorded alongside the template engine's own change detection.
 
 - `[custom-ui] resolved <uri> (<mime_type>)` for every `media-source://` URI the frontend resolves, `[custom-ui] could not resolve media-source ...` warnings on failure, and a warning once over 500 distinct media-source URIs have been resolved.
 - `[custom-ui] filtered view: X signature(s), Y attribute row(s)` whenever the Tools -> States / more-info filter rewrites a view, `[custom-ui] states/more-info filter installed` when the filter installs, and `[custom-ui] filter skipped a node:` / `[custom-ui] fallback sweep skipped:` warnings if a node could not be handled.

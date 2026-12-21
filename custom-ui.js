@@ -288,6 +288,19 @@ window.customUI = {
           const changedEntities = [];
           let statesUpdated = false;
 
+          // Debug tracing state, hoisted once per update (the debug getter
+          // reads localStorage; never call it in a loop). Tracing stays as
+          // light as the other logs: only incoming keys are scanned, and
+          // templated entities are traced by piggybacking on the changed
+          // detection in the template loop.
+          const debug = window.customUI.debug;
+          const seen = debug
+            ? window.customUI._iconColorSeen
+              ?? (window.customUI._iconColorSeen = new Set())
+            : null;
+          const newIds = debug ? [] : null;
+          const colorChanges = debug ? [] : null;
+
           const templatedKeys = Object.keys(states).filter(
             key => states[key].attributes?.templates
           );
@@ -356,6 +369,24 @@ window.customUI = {
               states[key] = newEntity;
               statesUpdated = true;
               if (changed) changedEntities.push(entity.entity_id);
+              if (changed && debug) {
+                // Piggyback: a templated entity's visible icon_color transition,
+                // including recolorings driven by another entity's update that this
+                // entity's template depends on. No extra scanning: changed is
+                // already computed above.
+                const newColor = newEntity.attributes.icon_color;
+                if (!seen.has(key)) {
+                  if (newColor !== undefined) {
+                    seen.add(key);
+                    newIds.push(key);
+                  }
+                } else {
+                  const previousColor = previousEntity?.attributes?.icon_color;
+                  if (previousColor !== newColor) {
+                    colorChanges.push(`${key}: ${previousColor ?? "unset"} -> ${newColor ?? "unset"}`);
+                  }
+                }
+              }
             } else if (states[key] !== previousEntity) {
               // Content unchanged but the incoming raw object replaced the applied one
               // in the merged states: restore the previously applied object for stable
@@ -365,22 +396,17 @@ window.customUI = {
             }
           }
 
-          // Trace icon_color across all sources (custom-ui templates, Template
-          // integration attributes, static customize: colors). First sightings
-          // go to a one-time inventory; afterwards actual value changes are
-          // logged, comparing the previously applied entity against the
-          // visible (post-template) value. Iterate the merged post-template
-          // states, not the incoming obj.states: a partial update that changes
-          // a source entity can recolor a dependent templated entity absent
-          // from that payload. Removals are changes too: an inventoried entity
-          // losing icon_color is logged as a change to unset.
-          if (window.customUI.debug) {
-            const seen = window.customUI._iconColorSeen
-              ?? (window.customUI._iconColorSeen = new Set());
-            const newIds = [];
-            const colorChanges = [];
-            for (const key in states) {
-              const newColor = states[key]?.attributes?.icon_color;
+          // Trace icon_color from sources outside the template engine (Template
+          // integration attributes, static customize: colors). Light by
+          // design: only incoming keys are visited; templated entities are
+          // traced by the piggyback in the template loop above. Removals are
+          // changes too: an inventoried entity losing icon_color is logged
+          // as a change to unset.
+          if (debug) {
+            for (const key in obj.states) {
+              const entity = states[key];
+              if (!entity?.attributes || entity.attributes.templates) continue;
+              const newColor = entity.attributes.icon_color;
               if (!seen.has(key)) {
                 if (newColor === undefined) continue;
                 seen.add(key);
