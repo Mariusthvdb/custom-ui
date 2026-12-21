@@ -283,14 +283,12 @@ homeassistant:
           if (state === '3') return 'orange';
           return 'red';
 
-# This is another fine example, and very powerful using entity_picture on state:
+# Use entity_picture based on state. This template has no guard, so the state can be
+# 'unknown'; have an 'unknown.png' in the same folder to cover that case.
     sensor.weather*icon*:
       templates:
         entity_picture: >
           return '/local/weather/icons/' + state + '.png';
-
-# This template has no guard, so the state can be 'unknown'. Have an 'unknown.png'
-# in the same folder to cover that case.
 
 ##########################################################################################
 # Entities
