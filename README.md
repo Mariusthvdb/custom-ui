@@ -29,7 +29,7 @@ However, this is rather limited. Three of the most important features Custom-ui 
 
 * **Templates**
 * **icon_color** attribute.
-* **Signed `media_source` URLs.** Home Assistant serves local media through short-lived, signed URLs, and several stock frontend elements cannot resolve `media-source://` URIs on their own; some even fetch them as plain images, which counts as a failed login attempt and can get your IP banned. Custom-ui resolves these URIs through the authenticated frontend so entity pictures (and other `media_source` references) render securely. See [What's new in the beta](#what-is-new-in-the-beta-to-be-released).
+* **Signed `media_source` URLs.** Several stock frontend elements cannot resolve `media-source://` URIs on their own. Custom-ui resolves URIs returned by its attribute templates through the authenticated frontend into signed URLs that entity pictures can render. Requests using expired or invalid signatures can count as failed login attempts and trigger IP banning when a login-attempt threshold is configured. See [What's new in the beta](#whats-new-in-the-beta-to-be-released).
 
 
 We can use these features **globally** in our Home Assistant configuration and thus create extremely powerful yet 
