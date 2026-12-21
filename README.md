@@ -89,7 +89,7 @@ This release makes custom-ui ready for Home Assistant's secure way of serving fi
 - **Clean more-info dialogs.** The `templates` attribute custom-ui adds behind the scenes no longer appears in the more-info dialog, leaving only the attributes that matter, such as the resolved entity picture.
 - **Debug logging made simple.** One switch: open **Settings -> Tools -> Debug** and turn on the request/response observation toggle, per browser. ([technical background](TECHNICAL.md#debugging))
 
-**A note of caution:** set the `media-source://` URI on a template entity's `picture:` option, and custom-ui handles the display. Do not set it as a fixed `entity_picture:` in `homeassistant: customize:`: elements that don't understand it will keep trying to load it as a plain picture, and Home Assistant can count those failed loads as failed logins and ban your IP. ([technical background](TECHNICAL.md#safe-and-unsafe-ways-to-set-a-uri))
+**A note of caution:** set the `media-source://` URI on a template entity's `picture:` option, and custom-ui handles the display. Do not set it as a fixed `entity_picture:` in `homeassistant: customize:`: elements that don't understand it will keep trying to load it as a plain picture, and Home Assistant can count those failed loads as failed logins and ban your IP ([IP filtering and banning](https://www.home-assistant.io/integrations/http/#ip-filtering-and-banning)). ([technical background](TECHNICAL.md#safe-and-unsafe-ways-to-set-a-uri))
 
 ### Other installation methods
 See [INSTALLING](INSTALLING.md)
