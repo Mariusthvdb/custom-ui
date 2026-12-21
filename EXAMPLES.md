@@ -8,11 +8,11 @@ Changes to the configuration used by custom-ui apply on the next state change of
 
 Colors and color templates can be set globally: declare once, use everywhere.
 
-The `icon_color` in the custom-ui syntax takes any valid CSS color value, for example `#FFACAC`, `red`, `rgba(10, 20, 30, 0.5)`. The color is applied as-is and is not affected by the brightness attribute.
+Custom-ui's `icon_color` takes any valid CSS color value, for example `#FFACAC`, `red`, `rgba(10, 20, 30, 0.5)`. The color is applied as-is and is not affected by the brightness attribute.
 
 ## Templates
 
-The `templates` attribute allows you to inject your own expressions and code, using JavaScript or template literals, in order to override entity attributes.
+Custom-ui's `templates` attribute allows you to inject your own expressions and code, using JavaScript or template literals, in order to override entity attributes.
 Within the code / template literals, you have full access to the entity's state object, which allows you to access other properties such as last_changed, attributes.friendly_name, etc.
 
 In order for a template to return "nothing", return `null` from your template. Note that `null` can only be returned using code format,
