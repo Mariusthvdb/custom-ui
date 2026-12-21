@@ -95,11 +95,8 @@ Changes to the configuration used by custom-ui apply on the next state change of
 ```yaml
 ##########################################################################################
 # Domain
-# this is by far the most powerful option. Set and forget, and never have to set any Style
-# in a Dashboard card. Do remember that customizing an individual entity overrides domain
-# or global customizations.
-# If customizing an entity belonging to one these domains, you have to customize it
-# completely
+# Set and forget: applies to every entity in the domain. An individual entity
+# customization overrides the domain customization, and must then be complete.
 ##########################################################################################
 
 homeassistant:
@@ -134,7 +131,7 @@ homeassistant:
 
 ##########################################################################################
 # Glob
-# second powerful option used in Home Assistant, profits enormously of custom-ui.
+# Applies to every entity matching the glob pattern, in one customization.
 ##########################################################################################
 
   customize_glob:
@@ -297,7 +294,7 @@ homeassistant:
 
 ##########################################################################################
 # Entities
-# We all have some individually customized entities
+# For entities that need their own customization.
 ##########################################################################################
 
   customize:
