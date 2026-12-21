@@ -126,14 +126,12 @@ Tools > YAML > Location & Customizations, but it didn't "kick in", try to force 
 the entity you're testing
 
 ### Not all Lovelace cards are equal
-Not all core HA cards use the same icon handling. Because of that, cards like
-* [Picture-glance card](https://www.home-assistant.io/dashboards/picture-glance/)
-* [Statistic card](https://www.home-assistant.io/dashboards/statistic/)
 
-are not customized by `custom-ui`.
+Whether a card shows your customizations depends on how the native HA card is implemented: some cards show both your templated `icon` and `icon_color`, some only the `icon`, and some do not pick up the customizations at all.
 
-[UIX](https://uix.lf.technology) by @dcapslock, an amazing 
-plugin for the Dashboard with many features, to the rescue.
+The [picture-glance card](https://www.home-assistant.io/dashboards/picture-glance/) is an example of a card that does show the customized `icon`, but not the `icon_color`, due to the card's specifics.
+
+Where custom-ui stops, [UIX](https://uix.lf.technology/) by @dcapslock, an amazing plugin for the Dashboard with many features, might offer a solution.
 
 ### Interaction with UIX
 Be aware that custom-ui is very impactful. As a matter of fact, it is 'stronger' than UIX. 
