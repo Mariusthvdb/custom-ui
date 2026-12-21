@@ -310,7 +310,7 @@ homeassistant:
     device_tracker.cable_modem:
       templates:
         entity_picture: >
-          return '/local/devices/cable_modem_' + entity.state + '.png'
+          return '/local/devices/cable_modem_' + state + '.png'
     
     sensor.current_tariff:
       templates:
