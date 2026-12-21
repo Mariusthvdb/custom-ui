@@ -125,7 +125,7 @@ change of the related entity. Thus, if you have already reloaded your new YAML c
 Tools > YAML > Location & Customizations, but it didn't "kick in", try to force a state change in 
 the entity you're testing
 
-### Not all Lovelace cards are equal
+### Not all Lovelace cards are created equal
 
 Whether a card shows your customizations depends on how the native HA card is implemented: some cards show both your templated `icon` and `icon_color`, some only the `icon`, and some do not pick up the customizations at all.
 
