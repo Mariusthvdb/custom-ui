@@ -4,7 +4,7 @@ This document holds the technical background behind the custom-ui features descr
 
 ## Media-source resolution
 
-Home Assistant serves local media through short-lived, signed URLs (`/media/local/...?authSig=...`). A `media-source://` URI is not a fetchable URL on its own: the file lives on the authenticated `/media` share, so any consumer (the HA media browser, the picture card since 2025.8, UIX background spark, ...) must resolve and sign it first.
+Home Assistant serves files from the media share (`/media`) through short-lived, signed URLs (`/media/local/...?authSig=...`). A `media-source://` URI is not a fetchable URL on its own: the file lives on the authenticated media share, so any consumer (the HA media browser, the picture card since 2025.8, UIX background spark, ...) must resolve and sign it first.
 
 When a custom-ui `templates` attribute returns a `media-source://` string, custom-ui:
 

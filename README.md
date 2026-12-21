@@ -29,7 +29,7 @@ However, this is rather limited. Three of the most important features Custom-ui 
 
 * **Templates**
 * **icon_color** attribute.
-* **Signed `media_source` URLs.** Home Assistant serves local media through short-lived, signed URLs, and several stock frontend elements cannot handle those on their own. Custom-ui takes care of them, so entity pictures from your local media render safely. See [What's new in the beta](#whats-new-in-the-beta-to-be-released).
+* **Signed `media_source` URLs.** Home Assistant serves local media through short-lived, signed URLs, and several stock frontend elements cannot handle those on their own. Custom-ui takes care of them, so entity pictures served from your media share (`/media`) render safely. See [What's new in the beta](#whats-new-in-the-beta-to-be-released).
 
 
 We can use these features **globally** in our Home Assistant configuration and thus create extremely powerful yet 
@@ -80,9 +80,9 @@ The Marketplace serves `custom-ui.js` (the 2026 build) and requires HA 2026.1 or
 
 ## What's new in the beta (to be released)
 
-This beta makes custom-ui ready for Home Assistant's new way of serving local media: short-lived, signed URLs. Everything below is always active once the resource is loaded, and there is nothing to configure.
+This beta makes custom-ui ready for Home Assistant's new way of serving files from the media share: short-lived, signed URLs. Everything below is always active once the resource is loaded, and there is nothing to configure.
 
-- **Entity pictures from local media just work.** Point an entity picture at a `media-source://` URI, the same format the Media Browser uses, and custom-ui takes care of the rest: it turns the URI into a picture your dashboards can display, without risking a lockout of your own IP. ([technical background](TECHNICAL.md#media-source-resolution))
+- **Secure pictures from the media share.** Point an entity picture at a `media-source://` URI from your media share (`/media`), the same format the Media Browser uses, and custom-ui takes care of the rest: it turns the URI into a picture your dashboards can display, without risking a lockout of your own IP. ([technical background](TECHNICAL.md#media-source-resolution))
 - **Signatures stay out of sight.** Custom-ui takes care of filtering the full auth signature from any exposure, both in Tools -> States and in the more-info dialog, so screenshots and screen shares of those pages do not reveal them. ([technical background](TECHNICAL.md#signature-redaction))
 - **Clean more-info dialogs.** The `templates` attribute custom-ui adds behind the scenes no longer appears in the more-info dialog, leaving only the attributes that matter, such as the resolved entity picture.
 - **Debug logging made simple.** One switch: open **Settings -> Tools -> Debug** and turn on the request/response observation toggle, per browser. ([technical background](TECHNICAL.md#debugging))
