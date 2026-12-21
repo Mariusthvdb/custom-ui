@@ -145,7 +145,7 @@ homeassistant:
         # (background: TECHNICAL.md#media-source-resolution, released in 20261221)
         entity_picture: >
           var id = entity.entity_id.split('.')[1];
-          var path = 'media-source://media_source/local/images/familie/';
+          var path = 'media-source://media_source/local/images/family/';
           return state === 'not_home' || state === 'unknown'
           ? path + id + '_not_home.png' : path + id + '.jpg';
 
