@@ -296,6 +296,11 @@ window.customUI = {
           // traced by piggybacking on the changed detection in the
           // template loop.
           const debug = window.customUI.debug;
+          // Entities that predate this hook already have previous applied
+          // states, so absence from previousStates cannot identify a first
+          // sighting. The first debug-enabled update therefore runs a
+          // one-time full scan (the only one) to seed the inventory.
+          const seeding = debug && !window.customUI._iconColorSeeded;
           const newIds = debug ? [] : null;
           const colorChanges = debug ? [] : null;
 
@@ -367,24 +372,19 @@ window.customUI = {
               states[key] = newEntity;
               statesUpdated = true;
               if (changed) changedEntities.push(entity.entity_id);
-              if (changed && debug) {
+              if (debug && !seeding) {
                 // Piggyback: a templated entity's visible icon_color transition,
-                // including recolorings driven by another entity's update that this
-                // entity's template depends on. No extra scanning, no extra state:
-                // changed is already computed above, and a first sighting is an
-                // entity with no previous applied state.
+                // whether template-driven (a dependency changed: changed=true)
+                // or backend-driven (rawChanged=true, e.g. a Template
+                // integration attribute next to a harmless template). No extra
+                // scanning, no extra state: changed and rawChanged are already
+                // computed above, and a first sighting is an entity with no
+                // previous applied state.
                 const newColor = newEntity.attributes.icon_color;
                 if (!previousEntity) {
                   if (newColor !== undefined) newIds.push(key);
                 } else {
                   const previousColor = previousEntity.attributes?.icon_color;
-                  if (previousColor !== newColor) {
-                    colorChanges.push(`${key}: ${previousColor ?? "unset"} -> ${newColor ?? "unset"}`);
-                  }
-                }
-              }
-                } else {
-                  const previousColor = previousEntity?.attributes?.icon_color;
                   if (previousColor !== newColor) {
                     colorChanges.push(`${key}: ${previousColor ?? "unset"} -> ${newColor ?? "unset"}`);
                   }
@@ -404,22 +404,33 @@ window.customUI = {
           // design: only incoming keys are visited; templated entities are
           // traced by the piggyback in the template loop above. Removals are
           // changes too: an inventoried entity losing icon_color is logged
-          // as a change to unset. A first sighting is an incoming entity
-          // with no previous applied state; an entity removed and re-added
-          // is inventoried again.
+          // as a change to unset.
           if (debug) {
-            for (const key in obj.states) {
-              const entity = states[key];
-              if (!entity?.attributes || entity.attributes.templates) continue;
-              const newColor = entity.attributes.icon_color;
-              const previous = previousStates[key];
-              if (!previous) {
-                if (newColor !== undefined) newIds.push(key);
-                continue;
+            if (seeding) {
+              // One-time full scan at trace start: entities that predate the
+              // hook already have previous states, so seed the inventory
+              // from the merged post-template states. This is the only
+              // full-states scan in the tracer.
+              window.customUI._iconColorSeeded = true;
+              for (const key in states) {
+                if (states[key]?.attributes?.icon_color !== undefined) {
+                  newIds.push(key);
+                }
               }
-              const previousColor = previous.attributes?.icon_color;
-              if (previousColor !== newColor) {
-                colorChanges.push(`${key}: ${previousColor ?? "unset"} -> ${newColor ?? "unset"}`);
+            } else {
+              for (const key in obj.states) {
+                const entity = states[key];
+                if (!entity?.attributes || entity.attributes.templates) continue;
+                const newColor = entity.attributes.icon_color;
+                const previous = previousStates[key];
+                if (!previous) {
+                  if (newColor !== undefined) newIds.push(key);
+                  continue;
+                }
+                const previousColor = previous.attributes?.icon_color;
+                if (previousColor !== newColor) {
+                  colorChanges.push(`${key}: ${previousColor ?? "unset"} -> ${newColor ?? "unset"}`);
+                }
               }
             }
             if (newIds.length > 0) window.customUI.logIconColorInventory(newIds);
