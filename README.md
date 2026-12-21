@@ -29,7 +29,7 @@ However, this is rather limited. Three of the most important features Custom-ui 
 
 * **Templates**
 * **icon_color** attribute.
-* **Signed `media_source` URLs.** Home Assistant serves files from your media share through short-lived, signed URLs, and several stock dashboard elements cannot handle those on their own. Custom-ui takes care of them, so entity pictures served from your media share (`/media`) render safely. See [What's new in the beta](#whats-new-in-the-beta-to-be-released).
+* **Signed `media_source` URLs.** Home Assistant serves files from your media share through short-lived, signed URLs, and several stock dashboard elements cannot handle those on their own. Custom-ui takes care of them, so entity pictures served from your media share (`/media`) render safely. See [What's new in the 20261221 release](#whats-new-in-the-20261221-release).
 
 
 We can use these features **globally** in our Home Assistant configuration and thus create extremely powerful yet 
@@ -78,9 +78,9 @@ Since Home Assistant 2026.11, HACS is built in as the Marketplace (Settings > Ma
 
 The Marketplace serves `custom-ui.js` (the 2026 build) and requires HA 2026.1 or newer (see `hacs.json`); on older HA versions this repository is not listed in the Marketplace — install `legacy/custom-ui.js` manually as described above.
 
-## What's new in the beta (to be released)
+## What's new in the 20261221 release
 
-This beta makes custom-ui ready for Home Assistant's new way of serving files from the media share: short-lived, signed URLs. Everything below is always active once custom-ui is installed, and there is nothing to configure.
+This release makes custom-ui ready for Home Assistant's new way of serving files from the media share: short-lived, signed URLs. Everything below is always active once custom-ui is installed, and there is nothing to configure.
 
 - **Secure pictures from the media share.** Point an entity picture at a `media-source://` URI from your media share (`/media`), the same format the Media Browser uses, and custom-ui takes care of the rest: it turns the URI into a picture your dashboards can display, without risking a lockout of your own IP. ([technical background](TECHNICAL.md#media-source-resolution))
 - **Signatures stay out of sight.** Custom-ui masks the full authorization signature (signed URL query strings) from any exposure, both in Tools -> States and in the more-info dialog, so screenshots and screen shares of those pages do not reveal them.
