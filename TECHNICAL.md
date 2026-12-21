@@ -1,0 +1,60 @@
+# Technical background
+
+This document holds the technical background behind the custom-ui features described in the [README](README.md). You do not need it to use custom-ui; it is here for those who want to know exactly what happens under the hood.
+
+## Media-source resolution
+
+Home Assistant serves local media through short-lived, signed URLs (`/media/local/...?authSig=...`). A `media-source://` URI is not a fetchable URL on its own: the file lives on the authenticated `/media` share, so any consumer (the HA media browser, the picture card since 2025.8, UIX background spark, ...) must resolve and sign it first.
+
+When a custom-ui `templates` attribute returns a `media-source://` string, custom-ui:
+
+1. resolves it via the authenticated HA WebSocket command `media_source/resolve_media`, so the browser never performs an unauthenticated fetch;
+2. substitutes the resolved signed URL into the templated attribute in the frontend's copy of the state, so cards can render it;
+3. caches the signed URL for 23 hours (Home Assistant signs media content URLs for 24 hours, `CONTENT_AUTH_EXPIRY_TIME`), refreshing a little before the signature expires, so the attribute value stays stable and the browser does not reload the image on every state update;
+4. re-applies the states (`host._updateHass({ states: { ...host.hass.states } })`) when a resolved URL actually changes, so templates re-evaluate without an update loop.
+
+The cache is keyed by the exact string a template returned. A template that embeds a changing value (a state, a timestamp, ...) produces a new key, and therefore one `resolve_media` call, on every state update; the cache is capped at 500 entries with a one-time console warning, so such a template becomes visible instead of silently flooding the WebSocket log. A failing URI is negatively cached and retried at most once per 5 minutes (bounded at 200 entries). The signed URL and its `authSig` are never logged, not even with debug enabled.
+
+The resolver only processes values returned by custom-ui templates. It does not automatically resolve a raw `entity_picture` set by a core template entity's `picture:` option or by `homeassistant: customize:`; those raw URIs require a frontend consumer that supports media-source resolution itself.
+
+### Safe and unsafe ways to set a URI
+
+- **Safe:** return the `media-source://` URI from a custom-ui `templates.entity_picture` template, or set it on a core template entity's `picture:` option and only display that entity with elements that support media-source resolution (custom-ui, the media browser, the picture card since 2025.8, UIX).
+- **Unsafe:** a static `entity_picture:` under `homeassistant: customize:` displayed by a stock element that does not understand it. The browser fetches the URI as a plain image, the request is unauthenticated, and Home Assistant can count each fetch as a failed login attempt, which can trip `ip_ban_enabled` and ban your own IP.
+
+## Signature redaction
+
+On the Tools -> States page and inside every more-info dialog, any URL query string carrying `authSig=` or `signature=` is cut from the displayed text, so a signed media URL renders as its plain path (`/media/local/x.png?authSig=...` -> `/media/local/x.png`).
+
+This is display masking only:
+
+- `hass.states` is never modified; cards and entity pictures keep working with the full signed URLs.
+- Editable fields (the States "Set State" editor) are never rewritten, so saving a state keeps the real value.
+- Home Assistant's Copy buttons read the original value, so copied text can still contain a signature; treat it as sensitive.
+- Anything that re-exports attributes over the API still carries signatures.
+
+The more-info dialog also hides the custom-ui bookkeeping attribute `templates` entirely; the full raw data, including `templates`, remains listed in Tools -> States with only the signature stripped from the rendered text.
+
+## Debugging
+
+`custom-ui.js` disables debug logs by default; the startup banner and warnings are still emitted. To see debug logs in a specific browser, open **Settings -> Tools -> Debug** (URL path `/config/tools/debug`) and turn on the request/response observation toggle. That sets `localStorage.debugConnection` in that browser only, which the resource reads on every update; no reload is needed for subsequent update logs.
+
+With debug on you get:
+
+- `[custom-ui] updates: N` — the templated-outputs-changed log. With many templated entities this is an expanded header group with the total, and one collapsed fold per domain (only when that domain has more than one changed entity; single-entity domains stay plain lines). A single change overall is one plain line. Domains are sorted by entity count, biggest first, and nothing is dropped: expanding a domain fold still lists every entity of that domain.
+
+  ```
+  ▼ [custom-ui] updates: 224
+    ▶ scene (200)
+    ▶ sensor (19)
+    ▶ person (5)
+  ```
+
+  ```
+  [custom-ui] updates: 1 (sensor.example_c)
+  ```
+
+- `[custom-ui] resolved <uri> (<mime_type>)` for every `media-source://` URI the frontend resolves, `[custom-ui] could not resolve media-source ...` warnings on failure, and a warning once over 500 distinct media-source URIs have been resolved.
+- `[custom-ui] filtered view: X signature(s), Y attribute row(s)` whenever the Tools -> States / more-info filter rewrites a view, `[custom-ui] states/more-info filter installed` when the filter installs, and `[custom-ui] filter skipped a node:` / `[custom-ui] fallback sweep skipped:` warnings if a node could not be handled.
+
+Turn the toggle off to stop debug logs. With debug on, the HA frontend itself logs the full signed URLs, which is the supported way to inspect them during troubleshooting. The signed URLs and their signatures are never part of custom-ui's own debug output.

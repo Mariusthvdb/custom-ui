@@ -29,7 +29,7 @@ However, this is rather limited. Three of the most important features Custom-ui 
 
 * **Templates**
 * **icon_color** attribute.
-* **Signed `media_source` URLs.** Several stock frontend elements cannot resolve `media-source://` URIs on their own. Custom-ui resolves URIs returned by its attribute templates through the authenticated frontend into signed URLs that entity pictures can render. Requests using expired or invalid signatures can count as failed login attempts and trigger IP banning when a login-attempt threshold is configured. See [What's new in the beta](#whats-new-in-the-beta-to-be-released).
+* **Signed `media_source` URLs.** Home Assistant serves local media through short-lived, signed URLs, and several stock frontend elements cannot handle those on their own. Custom-ui takes care of them, so entity pictures from your local media render safely. See [What's new in the beta](#whats-new-in-the-beta-to-be-released).
 
 
 We can use these features **globally** in our Home Assistant configuration and thus create extremely powerful yet 
@@ -80,52 +80,14 @@ The Marketplace serves `custom-ui.js` (the 2026 build) and requires HA 2026.1 or
 
 ## What's new in the beta (to be released)
 
-The current beta introduces first-class support for Home Assistant's signed `media_source` URLs, together with a set of security- and clarity-focused display filters. These features are always active once the resource is loaded; there is nothing to configure.
+This beta makes custom-ui ready for Home Assistant's new way of serving local media: short-lived, signed URLs. Everything below is always active once the resource is loaded, and there is nothing to configure.
 
-### media_source support, from a security perspective
+- **Entity pictures from local media just work.** Point an entity picture at a `media-source://` URI, the same format the Media Browser uses, and custom-ui takes care of the rest: it turns the URI into a picture your dashboards can display, without risking a lockout of your own IP. ([technical background](TECHNICAL.md#media-source-resolution))
+- **Signatures stay out of sight.** Custom-ui takes care of filtering the full auth signature from any exposure, both in Tools -> States and in the more-info dialog, so screenshots and screen shares of those pages do not reveal them. ([technical background](TECHNICAL.md#signature-redaction))
+- **Clean more-info dialogs.** The `templates` attribute custom-ui adds behind the scenes no longer appears in the more-info dialog, leaving only the attributes that matter, such as the resolved entity picture.
+- **Debug logging made simple.** One switch: open **Settings -> Tools -> Debug** and turn on the request/response observation toggle, per browser. ([technical background](TECHNICAL.md#debugging))
 
-Home Assistant serves local media through short-lived, signed URLs (`/media/local/...?authSig=...`). Because these signatures act as bearer credentials for the media they point to, custom-ui now resolves `media-source://` URIs (e.g. in `entity_picture`) through the authenticated frontend instead of leaving the browser to fetch them as plain images.
-
-Why this matters:
-
-- A valid signed URL can be fetched by the browser without a separate Authorization header: the signature authenticates the request. Requests to protected media with missing, invalid or expired credentials can count as failed login attempts; repeated failures can trigger `ip_ban_enabled` when a login-attempt threshold is configured (see the [ip_ban docs](https://www.home-assistant.io/integrations/http/#ip-banning)).
-- Signatures are short-lived credentials. Anything that displays or logs them (screenshots, screen shares, copy-paste, browser history) leaks access.
-- Cards and entity pictures keep working with the full signed URLs. The display filters never modify `hass.states`; media-source resolution does substitute the resolved signed URL into the templated attribute in the frontend's copy of the state (and re-applies the states once a resolved URL changes), but the backend state machine is never touched.
-
-For custom-ui resolution, return a `media-source://` URI from a custom-ui `templates.entity_picture` JavaScript template (see [the examples](EXAMPLES.md)). The resolver processes values returned by custom-ui templates; it does not automatically resolve a raw `entity_picture` set by a core template entity's `picture:` option or by `homeassistant: customize:`. Those raw URIs require a frontend consumer that supports media-source resolution.
-
-### Signature redaction in Tools -> States and more-info
-
-On the Tools -> States page and inside every more-info dialog, any URL query string carrying `authSig=` or `signature=` is cut from the displayed text, so a signed media URL renders as its plain path (`/media/local/x.png?authSig=...` -> `/media/local/x.png`). This is display masking only: the real values are untouched, cards keep working, and editable fields (the States "Set State" editor) are never rewritten, so saving a state keeps the real value.
-
-Two caveats: Home Assistant's Copy buttons read the original value, so copied text can still contain a signature; treat it as sensitive. And this protects what you *see*; anything that re-exports attributes over the API still carries signatures.
-
-### Clean more-info dialogs
-
-The custom-ui bookkeeping attribute `templates` is now hidden entirely from more-info dialogs, so the dialog shows only meaningful attributes such as the resolved `entity_picture`. The full raw data (including `templates`) remains available in Tools -> States, with only the signature stripped from the rendered text.
-
-### Debug console updated to current
-
-The debug instructions now target the current frontend: open **Settings -> Tools -> Debug** (URL path `/config/tools/debug`) and turn on the request/response observation toggle. That sets `localStorage.debugConnection` in that browser only, which the resource reads on every update; no reload is needed for subsequent update logs.
-
-With debug on you get:
-
-- `[custom-ui] updates: N` — the templated-outputs-changed log. With many templated entities this is an expanded header group with the total, and one collapsed fold per domain (only when that domain has more than one changed entity; single-entity domains stay plain lines). A single change overall is one plain line. Domains are sorted by entity count, biggest first, and nothing is dropped — expanding a domain fold still lists every entity of that domain.
-
-  ```
-  ▼ [custom-ui] updates: 224
-    ▶ scene (200)
-    ▶ sensor (19)
-    ▶ person (5)
-  ```
-
-  ```
-  [custom-ui] updates: 1 (sensor.example_c)
-  ```
-- `[custom-ui] resolved <uri> (<mime_type>)` for every `media-source://` URI the frontend resolves, `[custom-ui] could not resolve media-source ...` warnings on failure, and a warning once over 500 distinct media-source URIs have been resolved.
-- `[custom-ui] filtered view: X signature(s), Y attribute row(s)` whenever the Tools -> States / more-info filter rewrites a view, `[custom-ui] states/more-info filter installed` when the filter installs, and `[custom-ui] filter skipped a node:` / `[custom-ui] fallback sweep skipped:` warnings if a node could not be handled.
-
-Turn the toggle off to stop debug logs. With debug on, the HA frontend itself logs the full signed URLs, which is the supported way to inspect them during troubleshooting.
+**A note of caution:** set the `media-source://` URI on a template entity's `picture:` option and let custom-ui handle the display. Setting it as a static `entity_picture:` in `homeassistant: customize:` is not supported: stock elements that don't understand it keep fetching it as a plain image, and Home Assistant can count those fetches as failed logins and ban your IP. ([technical background](TECHNICAL.md#safe-and-unsafe-ways-to-set-a-uri))
 
 ### Other installation methods
 See [INSTALLING](INSTALLING.md)
