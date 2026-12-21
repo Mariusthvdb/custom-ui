@@ -133,7 +133,7 @@ Whether a card shows your customizations depends on how the native HA card is im
 
 The [picture-glance card](https://www.home-assistant.io/dashboards/picture-glance/) is an example of a card that does show the customized `icon`, but not the `icon_color`, due to the card's specifics.
 
-Where custom-ui stops, [UIX](https://uix.lf.technology/) by @dcapslock, an amazing plugin for the Dashboard with many features, might offer a solution.
+Where custom-ui stops, [UIX](https://uix.lf.technology/) might offer a solution.
 
 ### Interaction with UIX
 Be aware that custom-ui is very impactful. As a matter of fact, it is 'stronger' than UIX. 
