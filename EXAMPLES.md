@@ -316,8 +316,8 @@ homeassistant:
         entity_picture: >
           return '/local/devices/cable_modem_' + entity.state + '.png'
 
-# since this doesn't have a guard, and 'unknown' could happen, I have an 'unknown.png' in
-# same folder.
+# This template has no guard, so the state can be 'unknown'; have an 'unknown.png'
+# in the same folder to cover that case.
     
     sensor.current_tariff:
       templates:
