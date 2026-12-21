@@ -17,7 +17,7 @@ If you need more, especially if you want to use templates, consider using [UIX](
 
 Only as a last resort should you consider using custom-ui, and only in those cases where you need more power and control.
 
-The Core development team consistently emphasizes keeping the state machine clean and warns against overloading it with (custom) attributes, especially templating those attributes. **The Home Assistant developers actively discourage frontend plugins like custom-ui**; if you want dashboard customization, prefer core features and [UIX](https://uix.lf.technology) by @dcapslock where possible. Use custom-ui only when nothing else covers your case.
+The Home Assistant developers advise keeping your entities clean, and warn against overloading them with extra attributes, especially templated ones. **They actively discourage frontend plugins like custom-ui**: if you want dashboard customization, prefer core features and [UIX](https://uix.lf.technology) by @dcapslock where possible. Use custom-ui only when nothing else covers your case.
 
 **So, again, only use custom-ui if you know what you are doing and if no other option is available.**
 
@@ -25,10 +25,12 @@ ______
 
 We can 
 [customize entities in core Home Assistant](https://www.home-assistant.io/docs/configuration/customizing-entities/). 
-However, this is rather limited. Two of the most important features Custom-ui offers on top of the 
-core customization are support for:
-* **Templates** 
+However, this is rather limited. Three of the most important features Custom-ui offers on top of the core customization are support for:
+
+* **Templates**
 * **icon_color** attribute.
+* **Signed `media_source` URLs.** Home Assistant serves files from your media share through short-lived, signed URLs, and several stock dashboard elements cannot handle those on their own. Custom-ui takes care of them, so entity pictures served from your media share (`/media`) render safely. See [What's new in the 20261221 release](#whats-new-in-the-20261221-release).
+
 
 We can use these features **globally** in our Home Assistant configuration and thus create extremely powerful yet 
 very compact customizations. Check the [examples](EXAMPLES.md) how.
@@ -76,22 +78,18 @@ Since Home Assistant 2026.11, HACS is built in as the Marketplace (Settings > Ma
 
 The Marketplace serves `custom-ui.js` (the 2026 build) and requires HA 2026.1 or newer (see `hacs.json`); on older HA versions this repository is not listed in the Marketplace — install `legacy/custom-ui.js` manually as described above.
 
-### Debug logging
+## What's new in the 20261221 release
 
-`custom-ui.js` disables debug logs by default; the startup banner and warnings are still emitted. To see debug logs in a specific browser, enable the HA frontend debug toggle there: open your Home Assistant instance and go to **Settings → Tools → Debug** (URL path `/config/tools/debug`; see the [HA Tools docs](https://www.home-assistant.io/docs/tools/dev-tools/)) and turn on the request/response observation toggle. That sets `localStorage.debugConnection` in that browser only, which the resource reads on every update — no reload needed for subsequent update logs.
+This release makes custom-ui ready for Home Assistant's new way of serving files from the media share: short-lived, signed URLs. Everything below is always active once custom-ui is installed, and there is nothing to configure.
 
-With debug on you get `[custom-ui] hass: N | templates considered: X | evaluated: Y (...)` lines only when templates actually re-evaluate, and `icon_color` application lines. Each hook also emits a `hook installed` line if debug is enabled when it is installed; reload with debug already enabled to capture messages for previously installed hooks. Turn the toggle off to stop debug logs. (`_debugDefault: true` in the file forces debug logging on in every browser — only for development.)
+- **Secure pictures from the media share.** Point an entity picture at a `media-source://` URI from your media share (`/media`), the same format the Media Browser uses, and custom-ui takes care of the rest: it turns the URI into a picture your dashboards can display, without risking a lockout of your own IP. ([technical background](TECHNICAL.md#media-source-resolution))
+- **Signatures stay out of sight.** Custom-ui masks the full authorization signature (signed URL query strings) from any exposure, both in Tools -> States and in the more-info dialog, so screenshots and screen shares of those pages do not reveal them.
 
+  This is display-only: editable fields can still show signatures, and Copy buttons can copy them, so check these before sharing screenshots or copied text. ([technical background](TECHNICAL.md#signature-redaction))
+- **Clean more-info dialogs.** The `templates` attribute custom-ui adds behind the scenes no longer appears in the more-info dialog, leaving only the attributes that matter, such as the resolved entity picture.
+- **Debug logging made simple.** One switch: open **Settings -> Tools -> Debug** and turn on the request/response observation toggle, per browser. ([technical background](TECHNICAL.md#debugging))
 
-### Display filtering (2026 beta): authSig redaction and the hidden `templates` row 
-
-Two display-only filters are always active. They never modify `hass.states`, so cards and entity pictures keep working with the full signed URLs:
-
-- **Signature redaction.** On the Tools -> States page (`/config/tools/state`) and inside every more-info dialog, a URL query string that carries `authSig=`/`signature=` is cut, so a signed media URL displays as its plain path (`/media/local/x.png?authSig=...` -> `/media/local/x.png`). This is visual masking, and also a security aid: signed URLs are short-lived bearer credentials, so screenshots or screen shares of these pages will not display them. Note that Home Assistant's Copy buttons read the original value, so text copied from these pages can still contain a signature — treat it as sensitive. Editable fields (the States "Set State" editor) are never rewritten, so saving a state keeps the real value.
-- **Clean more-info.** The custom-ui bookkeeping attribute `templates` is hidden as a row in more-info dialogs, keeping the dialog to meaningful attributes such as the resolved `entity_picture`.
-
-If you need the raw data: turn on the frontend debug toggle (**Settings -> Tools -> Debug**) — with debug on, the HA frontend itself logs the full signed URLs — and inspect any entity in **Tools -> States**, where all attributes, including `templates`, are listed as-is (only the signature is stripped from the rendered text).
-
+**A note of caution:** set the `media-source://` URI on a template entity's `picture:` option, and custom-ui handles the display. Do not set it as a fixed `entity_picture:` in `homeassistant: customize:`: elements that don't understand it will keep trying to load it as a plain picture, and Home Assistant can count those failed loads as failed logins and ban your IP. ([technical background](TECHNICAL.md#safe-and-unsafe-ways-to-set-a-uri))
 
 ### Other installation methods
 See [INSTALLING](INSTALLING.md)
