@@ -4,7 +4,7 @@ This document holds the technical background behind the custom-ui features descr
 
 ## Media-source resolution
 
-Home Assistant serves files from the media share (`/media`) through short-lived, signed URLs (`/media/local/...?authSig=...`). A `media-source://` URI is not a fetchable URL on its own: the file lives on the authenticated media share, so any consumer (the HA media browser, the picture card since 2025.8, UIX background spark, ...) must resolve and sign it first.
+Home Assistant serves files from the media share (`/media`) through short-lived, signed URLs (`/media/local/...?authSig=...`). This is different from the `/www` folder, which is served via `/local/` URLs [without authentication](https://www.home-assistant.io/integrations/http/#hosting-files): in the HA documentation's own words, those files "aren't protected by the Home Assistant authentication" and can be accessed by anybody with the URL. The media share, on the other hand, is private, which is why a `media-source://` URI is not a fetchable URL on its own: the file lives on the authenticated media share, so any consumer (the HA media browser, the picture card since 2025.8, UIX background spark, ...) must resolve and sign it first.
 
 When a custom-ui `templates` attribute returns a `media-source://` string, custom-ui:
 
@@ -25,10 +25,6 @@ The resolver only processes values returned by custom-ui templates. It does not 
 
   Using the custom-ui customization makes that happen: the `templates` customization resolves the `media-source://` URI into a signed URL that any card, and the more-info dialog, can display.
 - **Unsafe:** a static `entity_picture:` under `homeassistant: customize:` displayed by a stock element that does not understand it. The browser fetches the URI as a plain image, the request is unauthenticated, and Home Assistant can count each fetch as a failed login attempt, which can trip `ip_ban_enabled` and ban your own IP.
-
-### Serving files in Home Assistant: public versus secure
-
-Home Assistant serves files from the `www` folder via `/local/` URLs [without authentication](https://www.home-assistant.io/integrations/http/#hosting-files): in the HA documentation's own words, those files "aren't protected by the Home Assistant authentication" and can be accessed by anybody with the URL. Files in the media share (`/media`), on the other hand, are private: they are only served through short-lived, signed URLs after authentication. That is why a picture in `www` never needs any of this resolution, but is public to anyone who knows the URL, while the same picture in the media share stays private and needs exactly the signed-URL handling described above.
 
 ## Signature redaction
 
