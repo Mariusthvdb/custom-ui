@@ -17,7 +17,7 @@ If you need more, especially if you want to use templates, consider using [UIX](
 
 Only as a last resort should you consider using custom-ui, and only in those cases where you need more power and control.
 
-The Core development team consistently emphasizes keeping the state machine clean and warns against overloading it with (custom) attributes, especially templating those attributes. **The Home Assistant developers actively discourage frontend plugins like custom-ui**; if you want dashboard customization, prefer core features and [UIX](https://uix.lf.technology) by @dcapslock where possible. Use custom-ui only when nothing else covers your case.
+The Home Assistant developers advise keeping your entities clean, and warn against overloading them with extra attributes, especially templated ones. **They actively discourage frontend plugins like custom-ui**: if you want dashboard customization, prefer core features and [UIX](https://uix.lf.technology) by @dcapslock where possible. Use custom-ui only when nothing else covers your case.
 
 **So, again, only use custom-ui if you know what you are doing and if no other option is available.**
 
@@ -29,7 +29,7 @@ However, this is rather limited. Three of the most important features Custom-ui 
 
 * **Templates**
 * **icon_color** attribute.
-* **Signed `media_source` URLs.** Home Assistant serves local media through short-lived, signed URLs, and several stock frontend elements cannot handle those on their own. Custom-ui takes care of them, so entity pictures served from your media share (`/media`) render safely. See [What's new in the beta](#whats-new-in-the-beta-to-be-released).
+* **Signed `media_source` URLs.** Home Assistant serves files from your media share through short-lived, signed URLs, and several stock dashboard elements cannot handle those on their own. Custom-ui takes care of them, so entity pictures served from your media share (`/media`) render safely. See [What's new in the beta](#whats-new-in-the-beta-to-be-released).
 
 
 We can use these features **globally** in our Home Assistant configuration and thus create extremely powerful yet 
@@ -80,14 +80,14 @@ The Marketplace serves `custom-ui.js` (the 2026 build) and requires HA 2026.1 or
 
 ## What's new in the beta (to be released)
 
-This beta makes custom-ui ready for Home Assistant's new way of serving files from the media share: short-lived, signed URLs. Everything below is always active once the resource is loaded, and there is nothing to configure.
+This beta makes custom-ui ready for Home Assistant's new way of serving files from the media share: short-lived, signed URLs. Everything below is always active once custom-ui is installed, and there is nothing to configure.
 
 - **Secure pictures from the media share.** Point an entity picture at a `media-source://` URI from your media share (`/media`), the same format the Media Browser uses, and custom-ui takes care of the rest: it turns the URI into a picture your dashboards can display, without risking a lockout of your own IP. ([technical background](TECHNICAL.md#media-source-resolution))
 - **Signatures stay out of sight.** Custom-ui takes care of filtering the full auth signature from any exposure, both in Tools -> States and in the more-info dialog, so screenshots and screen shares of those pages do not reveal them. ([technical background](TECHNICAL.md#signature-redaction))
 - **Clean more-info dialogs.** The `templates` attribute custom-ui adds behind the scenes no longer appears in the more-info dialog, leaving only the attributes that matter, such as the resolved entity picture.
 - **Debug logging made simple.** One switch: open **Settings -> Tools -> Debug** and turn on the request/response observation toggle, per browser. ([technical background](TECHNICAL.md#debugging))
 
-**A note of caution:** set the `media-source://` URI on a template entity's `picture:` option and let custom-ui handle the display. Setting it as a static `entity_picture:` in `homeassistant: customize:` is not supported: stock elements that don't understand it keep fetching it as a plain image, and Home Assistant can count those fetches as failed logins and ban your IP. ([technical background](TECHNICAL.md#safe-and-unsafe-ways-to-set-a-uri))
+**A note of caution:** set the `media-source://` URI on a template entity's `picture:` option, and custom-ui handles the display. Do not set it as a fixed `entity_picture:` in `homeassistant: customize:`: elements that don't understand it will keep trying to load it as a plain picture, and Home Assistant can count those failed loads as failed logins and ban your IP. ([technical background](TECHNICAL.md#safe-and-unsafe-ways-to-set-a-uri))
 
 ### Other installation methods
 See [INSTALLING](INSTALLING.md)
