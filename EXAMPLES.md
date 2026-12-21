@@ -140,7 +140,8 @@ homeassistant:
 
     person:
       templates:
-        # resolve media-source available per 20261216-beta
+        # entity pictures from the media share: custom-ui resolves media-source URIs
+        # (background: TECHNICAL.md#media-source-resolution, released in 20261221)
         entity_picture: >
           var id = entity.entity_id.split('.')[1];
           var path = 'media-source://media_source/local/images/familie/';
