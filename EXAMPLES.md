@@ -8,7 +8,7 @@ Changes to the configuration used by custom-ui apply on the next state change of
 
 Custom-ui's `icon_color` takes any valid CSS color value, for example `#FFACAC`, `red`, `rgba(10, 20, 30, 0.5)`. The color is applied as-is and is not affected by the brightness attribute.
 
-A static color needs no `templates`: simply set `icon_color: red` in any of the customization options, `customize`, `customize_glob`, or `customize_domain`, and it works. Templates only come in when the color needs to be *dynamic*, based on state or attributes:
+A static color needs no `templates`: simply set `icon_color: red` in [any of the customization options](https://www.home-assistant.io/integrations/homeassistant/#manual-customization) and it works. Templates only come in when the color needs to be *dynamic*, based on state or attributes:
 
 ```yaml
 homeassistant:
