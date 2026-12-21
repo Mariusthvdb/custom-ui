@@ -1,6 +1,6 @@
 // === Meta ===
 const Name = "Custom-ui";
-const Version = "20261220-beta8";
+const Version = "202701-beta1";
 const Description = "add attributes icon_color, templates and media-source support";
 const Url = "https://github.com/Mariusthvdb/custom-ui";
 
@@ -242,6 +242,30 @@ window.customUI = {
     console.groupEnd();
   },
 
+  // Debug helpers for icon_color across all sources. custom-ui only evaluates
+  // its own templates; a Template integration sensor computes icon_color with
+  // Jinja on the backend and a static customize: color never changes, so both
+  // arrive as plain, fully resolved attributes. Two logs cover them: a
+  // one-time inventory (first sighting of any entity carrying icon_color,
+  // typically in the first states payload) and an updates log for actual
+  // value changes only, styled like logChangedEntities above.
+  logIconColorInventory(ids) {
+    console.groupCollapsed(`[custom-ui] icon_color entities (${ids.length})`);
+    console.log(ids.join(", "));
+    console.groupEnd();
+  },
+
+  logIconColorUpdates(changes) {
+    const header = `[custom-ui] icon_color updates: ${changes.length}`;
+    if (changes.length === 1) {
+      console.log(`${header} (${changes[0]})`);
+      return;
+    }
+    console.group(header);
+    for (const change of changes) console.log(change);
+    console.groupEnd();
+  },
+
   // Install a hook to update the states with template attributes
   installTemplateAttributesHook() {
     customElements.whenDefined("home-assistant").then(() => {
@@ -339,6 +363,33 @@ window.customUI = {
               states[key] = previousEntity;
               statesUpdated = true;
             }
+          }
+
+          // Trace icon_color across all sources (custom-ui templates, Template
+          // integration attributes, static customize: colors). First sightings
+          // go to a one-time inventory; afterwards only actual value changes
+          // are logged, comparing the previously applied entity against the
+          // visible (post-template) value.
+          if (window.customUI.debug) {
+            const seen = window.customUI._iconColorSeen
+              ?? (window.customUI._iconColorSeen = new Set());
+            const newIds = [];
+            const colorChanges = [];
+            for (const key in obj.states) {
+              const newColor = states[key]?.attributes?.icon_color;
+              if (newColor === undefined) continue;
+              if (!seen.has(key)) {
+                seen.add(key);
+                newIds.push(key);
+                continue;
+              }
+              const previousColor = previousStates[key]?.attributes?.icon_color;
+              if (previousColor !== newColor) {
+                colorChanges.push(`${key}: ${previousColor ?? "unset"} -> ${newColor}`);
+              }
+            }
+            if (newIds.length > 0) window.customUI.logIconColorInventory(newIds);
+            if (colorChanges.length > 0) window.customUI.logIconColorUpdates(colorChanges);
           }
 
           if (window.customUI.debug && changedEntities.length > 0) {
