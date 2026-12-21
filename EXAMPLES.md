@@ -59,7 +59,7 @@ template:
           {{'var(--alert-color)' if this.state|int(default=0) > 0 else 'var(--primary-color)'}}
 ```
 
-### Available variables
+## Variables
 ### Global variables
 Those variables allow one entity to set an attribute based on another entity or some other "external" thing. Using those hurts UI performance, so use them only if you indeed want an entity to depend on something external.
 
