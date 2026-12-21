@@ -90,6 +90,8 @@ Those variables allow one entity to set an attribute based on another entity or 
 
 Changes to the configuration used by custom-ui apply on the next state change of the related entity. If you have reloaded your YAML via Developer Tools > YAML > Location & Customizations and it didn't "kick in", force a state change in the entity you're testing and it will.
 
+## Configuration examples
+
 ```yaml
 ##########################################################################################
 # Domain
