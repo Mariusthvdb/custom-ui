@@ -83,7 +83,9 @@ The Marketplace serves `custom-ui.js` (the 2026 build) and requires HA 2026.1 or
 This beta makes custom-ui ready for Home Assistant's new way of serving files from the media share: short-lived, signed URLs. Everything below is always active once custom-ui is installed, and there is nothing to configure.
 
 - **Secure pictures from the media share.** Point an entity picture at a `media-source://` URI from your media share (`/media`), the same format the Media Browser uses, and custom-ui takes care of the rest: it turns the URI into a picture your dashboards can display, without risking a lockout of your own IP. ([technical background](TECHNICAL.md#media-source-resolution))
-- **Signatures stay out of sight.** Custom-ui takes care of filtering the full auth signature from any exposure, both in Tools -> States and in the more-info dialog, so screenshots and screen shares of those pages do not reveal them. ([technical background](TECHNICAL.md#signature-redaction))
+- **Signatures stay out of sight.** Custom-ui masks the full authorization signature (signed URL query strings) from any exposure, both in Tools -> States and in the more-info dialog, so screenshots and screen shares of those pages do not reveal them.
+
+  This is display-only: editable fields can still show signatures, and Copy buttons can copy them, so check these before sharing screenshots or copied text. ([technical background](TECHNICAL.md#signature-redaction))
 - **Clean more-info dialogs.** The `templates` attribute custom-ui adds behind the scenes no longer appears in the more-info dialog, leaving only the attributes that matter, such as the resolved entity picture.
 - **Debug logging made simple.** One switch: open **Settings -> Tools -> Debug** and turn on the request/response observation toggle, per browser. ([technical background](TECHNICAL.md#debugging))
 
