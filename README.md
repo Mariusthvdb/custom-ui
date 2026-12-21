@@ -92,7 +92,7 @@ Why this matters:
 - Signatures are short-lived credentials. Anything that displays or logs them (screenshots, screen shares, copy-paste, browser history) leaks access.
 - Cards and entity pictures keep working with the full signed URLs; `hass.states` is never modified.
 
-Setting a `media-source://` URI on an entity is already possible in core Home Assistant, e.g. the native `picture:` option on template entities. Setting it statically elsewhere, notably `entity_picture:` under `homeassistant: customize:`, is **not** safe: unsupported stock elements fetch the URI as a plain image, and Home Assistant counts each unauthenticated fetch as a failed login attempt, which can get your IP banned (`ip_ban_enabled`). Custom-ui adds the resolution layer that makes these URIs render securely through the authenticated frontend; keep setting the URI where core allows it safely, and let custom-ui handle the rendering.
+For custom-ui resolution, return a `media-source://` URI from a custom-ui `templates.entity_picture` JavaScript template (see [the examples](EXAMPLES.md)). The resolver processes values returned by custom-ui templates; it does not automatically resolve a raw `entity_picture` set by a core template entity's `picture:` option or by `homeassistant: customize:`. Those raw URIs require a frontend consumer that supports media-source resolution.
 
 ### Signature redaction in Tools -> States and more-info
 
