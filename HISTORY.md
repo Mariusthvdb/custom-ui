@@ -56,5 +56,4 @@ This version does not hold all options of the original custom-ui: it was designe
 
 ### More-info hiding (historical)
 
-Users of the original custom-ui may remember the [Customizer companion](https://github.com/andrey-git/home-assistant-customizer), which hid attributes from the more-info dialogs. Current Lovelace broke customizer, and @CAB426 later built a `hide_attributes` option into custom-ui.js itself. Neither exists in the current build: custom-ui now hides its own `templates` bookkeeping attribute from more-info dialogs automatically (see the 20261221 release above), with raw data still available in Tools -> States.
-**Note:** `hide_attributes` no longer exists in the current build. The modern way to a clean more-info is automatic: custom-ui hides its own `templates` bookkeeping attribute from more-info dialogs entirely (see the 20261221 release above). Raw data stays available in Tools -> States.
+Users of the original custom-ui may remember the [Customizer companion](https://github.com/andrey-git/home-assistant-customizer), which hid attributes from the more-info dialogs. Lovelace broke customizer, so we built a `hide_attributes` option into custom-ui.js itself. Both options have since been removed.
