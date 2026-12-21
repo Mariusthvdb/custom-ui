@@ -214,7 +214,7 @@ homeassistant:
           if (state < 35) return 'crimson';
           return 'firebrick';
     
-    sensor.*_bewegingssensor:
+    sensor.*_motion_sensor:
       templates: &battery_color
         icon_color: >
           if (state > 75) return 'green';
@@ -227,11 +227,11 @@ homeassistant:
       templates:
         <<: *battery_color
     
-    sensor.*_afstandsbediening*:
+    sensor.*_remote_control*:
       templates:
         <<: *battery_color
     
-    switch.sw_boiler_bijkeuken*:
+    switch.sw_boiler_utility_room*:
       templates:
         icon: >
           if (state === 'on') return 'mdi:water-boiler';
@@ -241,7 +241,7 @@ homeassistant:
                          # can re-use them anywhere.
                          # You can NOT use anchors from another file.
     
-    switch.sw_freezer_bijkeuken*:
+    switch.sw_freezer_utility_room*:
       templates:
         icon: >
           if (state === 'on') return 'mdi:fridge';
@@ -321,7 +321,7 @@ homeassistant:
 # since this doesn't have a guard, and 'unknown' could happen, I have an 'unknown.png' in
 # same folder.
     
-    sensor.huidig_tarief:
+    sensor.current_tariff:
       templates:
         icon: >
           if (state === '1') return 'mdi:numeric-1-box-multiple-outline';
@@ -398,15 +398,14 @@ homeassistant:
         icon: >
           var player = {
             'Hub':'mdi:tablet-dashboard',
-            'Woonkamer':'mdi:sofa',
+            'Living room':'mdi:sofa',
             'Hall':'mdi:transit-transfer',
-            'Master bedroom':'mdi:human-male-female',
-            'Hobbykamer':'mdi:xbox',
+            'Bedroom':'mdi:bed',
+            'Hobby room':'mdi:xbox',
             'Gym':'mdi:dumbbell',
             'Office':'mdi:desktop-mac',
-            'Dorm M':'mdi:human-child',
-            'Dorm L':'mdi:human-child',
-            'TheBoss':'mdi:cellphone-iphone'};
+            'Kids room':'mdi:human-child',
+            'Phone':'mdi:cellphone-iphone'};
           return player[state] ? player[state] : 'mdi:radio-tower';
 
 # test if a string contains another string, or test for 2 strings, and select an entity_picture
