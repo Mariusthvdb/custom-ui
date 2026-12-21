@@ -1,8 +1,4 @@
-# Some examples using custom-ui.
-
-## Changes not applying?
-
-Changes to the configuration used by custom-ui apply on the next state change of the related entity. If you have reloaded your YAML via Developer Tools > YAML > Location & Customizations and it didn't "kick in", force a state change in the entity you're testing and it will.
+# Examples using Custom-ui
 
 ## Icon color
 
@@ -83,6 +79,10 @@ You can provide the template in two different formats.
 *   Otherwise it will be treated as JavaScript template literal that returns a string.
 
 > Source: [Original custom-ui doc on Templates](https://github.com/andrey-git/home-assistant-custom-ui/blob/master/docs/templates.md).
+
+## Changes not applying?
+
+Changes to the configuration used by custom-ui apply on the next state change of the related entity. If you have reloaded your YAML via Developer Tools > YAML > Location & Customizations and it didn't "kick in", force a state change in the entity you're testing and it will.
 
 ```yaml
 ##########################################################################################
