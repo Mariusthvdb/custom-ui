@@ -76,6 +76,9 @@ Since Home Assistant 2026.11, HACS is built in as the Marketplace (Settings > Ma
 
 4. Refresh home-assistant.
 
+### Other installation methods
+See [INSTALLING](INSTALLING.md)
+
 The Marketplace serves `custom-ui.js` (the 2026 build) and requires HA 2026.1 or newer (see `hacs.json`); on older HA versions this repository is not listed in the Marketplace — install `legacy/custom-ui.js` manually as described above.
 
 ## What's new in the 20261221 release
@@ -91,13 +94,8 @@ This release makes custom-ui ready for Home Assistant's secure way of serving fi
 
 **A note of caution:** set the `media-source://` URI on a template entity's `picture:` option, and custom-ui handles the display. Do not set it as a fixed `entity_picture:` in `homeassistant: customize:`: elements that don't understand it will keep trying to load it as a plain picture, and Home Assistant can count those failed loads as failed logins and ban your IP ([IP filtering and banning](https://www.home-assistant.io/integrations/http/#ip-filtering-and-banning)). ([technical background](TECHNICAL.md#safe-and-unsafe-ways-to-set-a-uri))
 
-### Other installation methods
-See [INSTALLING](INSTALLING.md)
-
 ## Examples
 See [EXAMPLES](EXAMPLES.md).
-
-For examples, see [EXAMPLES.md](EXAMPLES.md) in this repo.
 
 ---
 
@@ -108,7 +106,7 @@ such, you should understand what is documented on
 subject. 
 
 Important to note, is that Home Assistant 
-[core Jinja templating](https://home-assistant.io/docs/configuration/templating/) is calculated in 
+[core Jinja templating](https://www.home-assistant.io/docs/configuration/templating/) is calculated in 
 the back-end, server side, (the device Home Assistant is running on). Custom-ui Javascript 
 templating is calculated in the front-end, browser side, (the device Home Assistant is displayed 
 on). 
