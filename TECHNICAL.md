@@ -24,7 +24,7 @@ The resolver only processes values returned by custom-ui templates. It does not 
   For example, a [template sensor](https://www.home-assistant.io/integrations/template/#picture) entity that uses a media-source `picture:` is displayed correctly in a [picture-entity card](https://www.home-assistant.io/dashboards/picture-entity/), or a [picture card](https://www.home-assistant.io/dashboards/picture/), but not in an [entities card](https://www.home-assistant.io/dashboards/entities/), a [glance card](https://www.home-assistant.io/dashboards/glance/), or the more-info dialog on that entity.
 
   Using the custom-ui customization makes that happen: the `templates` customization resolves the `media-source://` URI into a signed URL that any card, and the more-info dialog, can display.
-- **Unsafe:** a static `entity_picture:` under `homeassistant: customize:` displayed by a stock element that does not understand it. The browser fetches the URI as a plain image, the request is unauthenticated, and Home Assistant can count each fetch as a failed login attempt, which can trip `ip_ban_enabled` and ban your own IP.
+- **Unsafe:** a static `entity_picture:` under `homeassistant: customize:` displayed by a stock element that does not understand it. The browser fetches the URI as a plain image, the request is unauthenticated, and Home Assistant can count each fetch as a failed login attempt, which can trip `ip_ban_enabled` and ban your own IP (see the [IP filtering and banning docs](https://www.home-assistant.io/integrations/http/#ip-filtering-and-banning)).
 
 ## Signature redaction
 
