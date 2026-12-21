@@ -289,8 +289,8 @@ homeassistant:
         entity_picture: >
           return '/local/weather/icons/' + state + '.png';
 
-# since this doesn't have a guard, and 'unknown' could happen, I have an 'unknown.png' in
-# same folder.
+# This template has no guard, so the state can be 'unknown'. Have an 'unknown.png'
+# in the same folder to cover that case.
 
 ##########################################################################################
 # Entities
