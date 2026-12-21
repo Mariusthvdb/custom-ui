@@ -283,12 +283,6 @@ homeassistant:
           if (state === '3') return 'orange';
           return 'red';
 
-# Use entity_picture based on state. This template has no guard, so the state can be
-# 'unknown'; have an 'unknown.png' in the same folder to cover that case.
-    sensor.weather*icon*:
-      templates:
-        entity_picture: >
-          return '/local/weather/icons/' + state + '.png';
 
 ##########################################################################################
 # Entities
@@ -311,13 +305,17 @@ homeassistant:
     device_tracker.tv_bedroom:
       templates: *green_color
     
+# Use entity_picture based on state. These templates have no guard, so the state can be
+# 'unknown'; have an 'unknown.png' in the same folder to cover that case.
     device_tracker.cable_modem:
       templates:
         entity_picture: >
           return '/local/devices/cable_modem_' + entity.state + '.png'
 
-# This template has no guard, so the state can be 'unknown'; have an 'unknown.png'
-# in the same folder to cover that case.
+    sensor.weather_icon:
+      templates:
+        entity_picture: >
+          return '/local/weather/icons/' + state + '.png'
     
     sensor.current_tariff:
       templates:
