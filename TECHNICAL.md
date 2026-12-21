@@ -19,7 +19,11 @@ The resolver only processes values returned by custom-ui templates. It does not 
 
 ### Safe and unsafe ways to set a URI
 
-- **Safe:** return the `media-source://` URI from a custom-ui `templates.entity_picture` template, or set it on a core template entity's `picture:` option and only display that entity with elements that support media-source resolution (custom-ui, the media browser, the picture card since 2025.8, UIX).
+- **Safe:** display entities that carry a `media-source://` picture with elements that support media-source resolution themselves (the Media Browser, the picture card), or let custom-ui do the resolving by returning the `media-source://` URI from a `templates.entity_picture` customization.
+
+  For example, a template sensor entity that uses a media-source `picture:` is displayed correctly in a picture-entity card, or a picture card, but not in an entities card, a glance card, or the more-info dialog on that entity.
+
+  Using the custom-ui customization makes that happen: the `templates` customization resolves the `media-source://` URI into a signed URL that any card, and the more-info dialog, can display.
 - **Unsafe:** a static `entity_picture:` under `homeassistant: customize:` displayed by a stock element that does not understand it. The browser fetches the URI as a plain image, the request is unauthenticated, and Home Assistant can count each fetch as a failed login attempt, which can trip `ip_ban_enabled` and ban your own IP.
 
 ## Signature redaction
