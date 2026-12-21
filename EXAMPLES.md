@@ -1,9 +1,8 @@
 # Some examples using custom-ui.
 
-This is an excerpt of my own package, and can be used
-directly if you copy it to your own homeassistant structure and activate packages. Of
-course other methods work also, like pointing to a dedicated customize file, and
-referencing that in your configuration.yaml
+### Changes not applying?
+
+Changes to the configuration used by custom-ui apply on the next state change of the related entity. If you have reloaded your YAML via Developer Tools > YAML > Location & Customizations and it didn't "kick in", force a state change in the entity you're testing and it will.
 
 # Always use a guard (for unexpected states).
 Of course this holds for Jinja templates in HA too...
