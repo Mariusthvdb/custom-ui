@@ -4,14 +4,6 @@
 
 Changes to the configuration used by custom-ui apply on the next state change of the related entity. If you have reloaded your YAML via Developer Tools > YAML > Location & Customizations and it didn't "kick in", force a state change in the entity you're testing and it will.
 
-## Always use a guard
-Of course this holds for Jinja templates in HA too...
-The guard is used by setting the `else` clause, which in the examples below are on the
-last lines, starting with 'return'. Dont need to use the word `else` itself, though it
-will be valid if you do.
-
-Lastly, remember to delimit the lines with a `;` .
-
 # Icon color
 
 Colors and color templates can be set globally: declare once, use everywhere.
@@ -28,6 +20,12 @@ In order for a template to return "nothing", return `null` from your template. N
 as template literal format always returns a string.
 
 > **Note that all JavaScript templates are evaluated in your browser, unlike Jinja2 templates, which are evaluated server-side and use a different syntax.**
+
+## Always use a guard
+
+Not every entity is always in a state you anticipated: it can be `unknown` or `unavailable`, especially during startup. A guard covers those cases by returning a fallback value.
+
+The guard is set as the `else` clause: in the examples below it is the last line, starting with `return`. The word `else` itself is not required, though it is valid. Remember to delimit the lines with a `;`.
 
 ## Did you know...
 
