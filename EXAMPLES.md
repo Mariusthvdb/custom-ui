@@ -1,10 +1,10 @@
 # Some examples using custom-ui.
 
-### Changes not applying?
+## Changes not applying?
 
 Changes to the configuration used by custom-ui apply on the next state change of the related entity. If you have reloaded your YAML via Developer Tools > YAML > Location & Customizations and it didn't "kick in", force a state change in the entity you're testing and it will.
 
-# Always use a guard (for unexpected states).
+## Always use a guard
 Of course this holds for Jinja templates in HA too...
 The guard is used by setting the `else` clause, which in the examples below are on the
 last lines, starting with 'return'. Dont need to use the word `else` itself, though it
@@ -12,23 +12,13 @@ will be valid if you do.
 
 Lastly, remember to delimit the lines with a `;` .
 
-Why use custom-ui? 2 main drivers:
-
 # Icon color
 
-Setting a color for an icon is not possible in stock HA Frontend. There is no attribute `icon_color` out of the box. We can only use
-the config option any card might offer, or use state-colors in themes.
+Colors and color templates can be set globally: declare once, use everywhere.
 
-Fully aware of the great and modern [UIX](https://uix.lf.technology) by @dcapslock, with which you can customize and style most Dashboard properties, this still doesn't come close to the ease of custom-ui. Keeping as many styling issues out of the Dashboard cards makes for much better readable configs (imho) and even styles the icons in the more-info dialog.
+The `icon_color` in the custom-ui syntax takes any valid CSS color value, for example `#FFACAC`, `red`, `rgba(10, 20, 30, 0.5)`. The color is applied as-is and is not affected by the brightness attribute.
 
-Last but certainly not least: with custom-ui colors and color templates can be set *globally*. 
-
-Declare once, use everywhere. 
-
-The color in the JS custom-ui syntax takes any valid CSS color value. For example: #FFACAC, red, rgba(10, 20, 30, 0.5) etc.
-Note that the color will be applied as-is and it won't be affected by the brightness attribute.
-
-# Templates
+## Templates
 Core HA customizing is straightforward and can't use templates based on states or attributes. That's where custom-ui enters.
 
 The `templates` attributes allow you to inject your own expressions and code using JavaScript code or template literals in order to override entity attributes.
@@ -39,7 +29,7 @@ as template literal format always returns a string.
 
 > **Note that all JavaScript templates are evaluated in your browser, unlike Jinja2 templates, which are evaluated server-side and use a different syntax.**
 
-# Did you know....
+## Did you know...
 
 Several integrations in core Home Assistant allow to set additional attributes. Like [Template](https://www.home-assistant.io/integrations/template/#attributes).
 Using custom-ui, the user can add an `icon_color` attribute, and set a regular Jinja template on that attribute. We can even use the `this` variable.
@@ -66,14 +56,14 @@ template:
 ```
 
 ### Available variables
-#### Global variables
+### Global variables
 Those variables allow one entity to set an attribute based on another entity or some other "external" thing. Using those hurts UI performance, so use them only if you indeed want an entity to depend on something external.
 
 `hass` - the hass object
 
 `entities` - a map object from `entity_id` to state objects.
 
-#### Local Variables
+### Local variables
 `entity` - the state object for the current entity.
  Note that if you are using device or context aware attributes then the object you get is already modified.
 
@@ -478,7 +468,7 @@ homeassistant:
  # custom button-card, where a syntax with `states[].state` is used
 ```
 
-# Ternary notation
+### Ternary notation
 
 Alternatively, you can use the ternary notation, which makes for neat and short templates
 ```yaml
@@ -491,7 +481,7 @@ Alternatively, you can use the ternary notation, which makes for neat and short 
             return state === 'on' ? 'var(--primary-color)' : 'grey';
 ```
 
-# Single line notation
+### Single line notation
 Though above templates all use my preferred syntax of the multiline notation, they can
 also be written on single lines.
 
