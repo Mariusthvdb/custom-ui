@@ -88,7 +88,7 @@ Home Assistant serves local media through short-lived, signed URLs (`/media/loca
 
 Why this matters:
 
-- A plain, unauthenticated fetch of a signed URL is counted by Home Assistant as a failed login attempt; repeated fetches can trigger `ip_ban_enabled` and ban your own IP (see the [ip_ban docs](https://www.home-assistant.io/integrations/http/#ip-banning)).
+- A valid signed URL can be fetched by the browser without a separate Authorization header: the signature authenticates the request. Requests to protected media with missing, invalid or expired credentials can count as failed login attempts; repeated failures can trigger `ip_ban_enabled` when a login-attempt threshold is configured (see the [ip_ban docs](https://www.home-assistant.io/integrations/http/#ip-banning)).
 - Signatures are short-lived credentials. Anything that displays or logs them (screenshots, screen shares, copy-paste, browser history) leaks access.
 - Cards and entity pictures keep working with the full signed URLs; `hass.states` is never modified.
 
