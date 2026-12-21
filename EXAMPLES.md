@@ -305,17 +305,12 @@ homeassistant:
     device_tracker.tv_bedroom:
       templates: *green_color
     
-# Use entity_picture based on state. These templates have no guard, so the state can be
+# Use entity_picture based on state. This template has no guard, so the state can be
 # 'unknown'; have an 'unknown.png' in the same folder to cover that case.
     device_tracker.cable_modem:
       templates:
         entity_picture: >
           return '/local/devices/cable_modem_' + entity.state + '.png'
-
-    sensor.weather_icon:
-      templates:
-        entity_picture: >
-          return '/local/weather/icons/' + state + '.png'
     
     sensor.current_tariff:
       templates:
