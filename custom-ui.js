@@ -486,12 +486,13 @@ window.customUI = {
         const originalUpdated = entityCard.prototype.updated;
 
         entityCard.prototype.updated = function customUpdated(changedProps) {
-          if (!changedProps.has("_config") && !changedProps.has("hass")) {
+          if (!changedProps.has("_config") && !changedProps.has("hass") && !changedProps.has("_stateObj")) {
             return originalUpdated.call(this, changedProps);
           }
 
           const entityId = this._config?.entity;
-          const iconColor = this.hass?.states?.[entityId]?.attributes?.icon_color;
+          const entity = this._stateObj ?? this.hass?.states?.[entityId];
+          const iconColor = entity?.attributes?.icon_color;
 
           if (iconColor) {
             this.style?.setProperty("--state-icon-color", iconColor);
@@ -520,9 +521,8 @@ window.customUI = {
           }
 
           const color = this._stateObj?.attributes?.icon_color;
-          if (color) {
-            this.style?.setProperty("--icon-primary-color", color);
-          }
+          const icon = this.renderRoot?.querySelector("ha-state-icon");
+          if (icon) icon.style.color = color || "";
 
           return originalUpdated.call(this, changedProps);
         };
@@ -540,16 +540,17 @@ window.customUI = {
         const originalUpdated = tileCard.prototype.updated;
 
         tileCard.prototype.updated = function customUpdated(changedProps) {
-          if (!changedProps.has("hass")) {
-            return originalUpdated.call(this, changedProps);
-          }
-
+          // The tile rewrites --tile-color on every render, including a
+          // reconnect or layout update with no change to the entity itself.
           const entityId = this._config?.entity;
-          const iconColor = this.hass?.states?.[entityId]?.attributes?.icon_color;
+          const entity = this._stateObj ?? this.hass?.states?.[entityId];
+          const iconColor = entity?.attributes?.icon_color;
 
+          const haCard = this.renderRoot?.querySelector("ha-card");
           if (iconColor) {
-            const haCard = this.renderRoot?.querySelector("ha-card");
             haCard?.style?.setProperty("--tile-color", iconColor, "important");
+          } else if (haCard?.style.getPropertyPriority("--tile-color") === "important") {
+            haCard.style.removeProperty("--tile-color");
           }
 
           return originalUpdated.call(this, changedProps);
