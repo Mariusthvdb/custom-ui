@@ -26,7 +26,7 @@ The resolver only processes values returned by custom-ui templates. It does not 
   Using the custom-ui customization makes that happen: the `templates` customization resolves the `media-source://` URI into a signed URL that any card, and the more-info dialog, can display.
 - **Unsafe:** a static `entity_picture:` under `homeassistant: customize:` displayed by a stock element that does not understand it. The browser fetches the URI as a plain image, the request is unauthenticated, and Home Assistant can count each fetch as a failed login attempt, which can trip `ip_ban_enabled` and ban your own IP.
 
-### Why two shares
+### Serving files in Home Assistant: public versus secure
 
 Home Assistant serves files from the `www` folder via `/local/` URLs [without authentication](https://www.home-assistant.io/integrations/http/#hosting-files): in the HA documentation's own words, those files "aren't protected by the Home Assistant authentication" and can be accessed by anybody with the URL. Files in the media share (`/media`), on the other hand, are private: they are only served through short-lived, signed URLs after authentication. That is why a picture in `www` never needs any of this resolution, but is public to anyone who knows the URL, while the same picture in the media share stays private and needs exactly the signed-URL handling described above.
 
