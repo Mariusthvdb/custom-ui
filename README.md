@@ -90,7 +90,7 @@ Why this matters:
 
 - A valid signed URL can be fetched by the browser without a separate Authorization header: the signature authenticates the request. Requests to protected media with missing, invalid or expired credentials can count as failed login attempts; repeated failures can trigger `ip_ban_enabled` when a login-attempt threshold is configured (see the [ip_ban docs](https://www.home-assistant.io/integrations/http/#ip-banning)).
 - Signatures are short-lived credentials. Anything that displays or logs them (screenshots, screen shares, copy-paste, browser history) leaks access.
-- Cards and entity pictures keep working with the full signed URLs; `hass.states` is never modified.
+- Cards and entity pictures keep working with the full signed URLs. The display filters never modify `hass.states`; media-source resolution does substitute the resolved signed URL into the templated attribute in the frontend's copy of the state (and re-applies the states once a resolved URL changes), but the backend state machine is never touched.
 
 For custom-ui resolution, return a `media-source://` URI from a custom-ui `templates.entity_picture` JavaScript template (see [the examples](EXAMPLES.md)). The resolver processes values returned by custom-ui templates; it does not automatically resolve a raw `entity_picture` set by a core template entity's `picture:` option or by `homeassistant: customize:`. Those raw URIs require a frontend consumer that supports media-source resolution.
 
