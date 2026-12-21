@@ -126,9 +126,11 @@ Tools > YAML > Location & Customizations, but it didn't "kick in", try to force 
 the entity you're testing
 
 ### Not all Lovelace cards are equal
-Not all core HA cards handle custom-ui's customizations the same. The [glance card](https://www.home-assistant.io/dashboards/glance/) and the [picture-glance card](https://www.home-assistant.io/dashboards/picture-glance/) show your customized icons, but ignore `icon_color`: these cards apply their own icon styling. The [statistic card](https://www.home-assistant.io/dashboards/statistic/) is not customized by `custom-ui`.
+Not all core HA cards use the same icon handling. Because of that, cards like
+* [Picture-glance card](https://www.home-assistant.io/dashboards/picture-glance/)
+* [Statistic card](https://www.home-assistant.io/dashboards/statistic/)
 
-Entity pictures, including the signed media-share pictures resolved by custom-ui, are substituted into the entity itself and therefore display correctly in all of these cards.
+are not customized by `custom-ui`.
 
 [UIX](https://uix.lf.technology) by @dcapslock, an amazing 
 plugin for the Dashboard with many features, to the rescue.
