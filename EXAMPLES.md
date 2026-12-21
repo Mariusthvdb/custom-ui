@@ -304,19 +304,19 @@ homeassistant:
           if (state === 'warning') return 'red';
           return 'green';
     
-    device_tracker.tv_auditorium_samsung_8k:
+    device_tracker.tv_living_room:
       templates: &green_color
         icon_color: >
           if (state === 'home') return 'green';
           return 'steelblue';
     
-    device_tracker.tv_library_philips:
+    device_tracker.tv_bedroom:
       templates: *green_color
     
-    device_tracker.ziggo_cablemodem:
+    device_tracker.cable_modem:
       templates:
         entity_picture: >
-          return '/local/devices/ziggo_' + entity.state + '.png'
+          return '/local/devices/cable_modem_' + entity.state + '.png'
 
 # since this doesn't have a guard, and 'unknown' could happen, I have an 'unknown.png' in
 # same folder.
