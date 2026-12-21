@@ -27,6 +27,15 @@ as template literal format always returns a string.
 
 > **Note that all JavaScript templates are evaluated in your browser, unlike Jinja2 templates, which are evaluated server-side and use a different syntax.**
 
+### Formats
+
+You can provide the template in two different formats:
+
+*   If the template contains the word `return` it will be treated as raw JavaScript code.
+*   Otherwise it will be treated as a JavaScript template literal that returns a string.
+
+> Source: [Original custom-ui doc on Templates](https://github.com/andrey-git/home-assistant-custom-ui/blob/master/docs/templates.md).
+
 ## Always use a guard
 
 Not every entity is always in a state you anticipated: it can be `unknown` or `unavailable`, especially during startup. A guard covers those cases by returning a fallback value.
@@ -76,13 +85,6 @@ Those variables allow one entity to set an attribute based on another entity or 
 `attribute` the original (non-template) value of the attribute being calculated by a template.
 
 `state` the original (non-template) state of the entity.
-
-### Formats
-You can provide the template in two different formats.
-*   If the template contains the word `return` it will be treated as raw JavaScript code.
-*   Otherwise it will be treated as JavaScript template literal that returns a string.
-
-> Source: [Original custom-ui doc on Templates](https://github.com/andrey-git/home-assistant-custom-ui/blob/master/docs/templates.md).
 
 ## Changes not applying?
 
