@@ -367,25 +367,29 @@ window.customUI = {
 
           // Trace icon_color across all sources (custom-ui templates, Template
           // integration attributes, static customize: colors). First sightings
-          // go to a one-time inventory; afterwards only actual value changes
-          // are logged, comparing the previously applied entity against the
-          // visible (post-template) value.
+          // go to a one-time inventory; afterwards actual value changes are
+          // logged, comparing the previously applied entity against the
+          // visible (post-template) value. Iterate the merged post-template
+          // states, not the incoming obj.states: a partial update that changes
+          // a source entity can recolor a dependent templated entity absent
+          // from that payload. Removals are changes too: an inventoried entity
+          // losing icon_color is logged as a change to unset.
           if (window.customUI.debug) {
             const seen = window.customUI._iconColorSeen
               ?? (window.customUI._iconColorSeen = new Set());
             const newIds = [];
             const colorChanges = [];
-            for (const key in obj.states) {
+            for (const key in states) {
               const newColor = states[key]?.attributes?.icon_color;
-              if (newColor === undefined) continue;
               if (!seen.has(key)) {
+                if (newColor === undefined) continue;
                 seen.add(key);
                 newIds.push(key);
                 continue;
               }
               const previousColor = previousStates[key]?.attributes?.icon_color;
               if (previousColor !== newColor) {
-                colorChanges.push(`${key}: ${previousColor ?? "unset"} -> ${newColor}`);
+                colorChanges.push(`${key}: ${previousColor ?? "unset"} -> ${newColor ?? "unset"}`);
               }
             }
             if (newIds.length > 0) window.customUI.logIconColorInventory(newIds);
