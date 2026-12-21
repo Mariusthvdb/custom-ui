@@ -57,7 +57,7 @@ template:
     - unique_id: doors
       name: Doors
       state: >
-        {%- set count = expand('binary_sensor.doors')
+        {% set count = expand('binary_sensor.doors')
                                |selectattr('state','==','on')
                                |list|count %}
         {{count}}
