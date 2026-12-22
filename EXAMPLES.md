@@ -20,7 +20,7 @@ homeassistant:
 ## Templates
 
 Custom-ui's `templates` attribute allows you to inject your own expressions and code, using JavaScript or template literals, in order to override entity attributes.
-Within the code / template literals, you have full access to the entity's state object, which allows you to access other properties such as last_changed, attributes.friendly_name, etc.
+Within the code / template literals, you have full access to the entity's state object and any of its properties, like its attributes.
 
 In order for a template to return "nothing", return `null` from your template. Note that `null` can only be returned using code format,
 as template literal format always returns a string.
