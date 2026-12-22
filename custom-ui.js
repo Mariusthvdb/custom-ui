@@ -1,6 +1,6 @@
 // === Meta ===
 const Name = "Custom-ui";
-const Version = "202612-beta2";
+const Version = "202612-beta3";
 const Description = "add attributes icon_color, templates and media-source support";
 const Url = "https://github.com/Mariusthvdb/custom-ui";
 
@@ -242,30 +242,19 @@ window.customUI = {
     console.groupEnd();
   },
 
-  // Debug helpers for icon_color from sources OUTSIDE custom-ui's template
-  // engine: a Template integration sensor computes icon_color with Jinja on
-  // the backend and a static customize: color never changes, so both arrive
-  // as plain, fully resolved attributes. Templated entities are deliberately
-  // not traced here: their changes are already reported by the updates log
-  // (logChangedEntities above), and tracing them again would double-log every
-  // update of a chatty templated entity. Two logs cover the outside sources:
-  // a one-time inventory (first sighting of any non-templated entity carrying
-  // icon_color, typically in the first states payload) and an updates log
-  // for actual value changes only, styled like logChangedEntities above.
-  logIconColorInventory(ids) {
-    console.groupCollapsed(`[custom-ui] icon_color entities (${ids.length})`);
+  // Debug helpers for custom-ui's icon_color customizations. icon_color is
+  // custom-ui's own attribute: HA has no native icon_color, so every value an
+  // entity carries — a static customize: color, a customize glob, or a
+  // Template integration attribute computed with Jinja — is a custom-ui
+  // customization; the attribute only does anything because custom-ui reads
+  // it. One one-time inventory fold lists all of them, except the values
+  // custom-ui itself computes through its js templates, which the updates
+  // log (logChangedEntities above) already reports on change. A
+  // customization changing value or being removed rides in the updates log
+  // too, as an "entity_id: old -> new" entry in its per-domain fold.
+  logIconColorCustomizations(ids) {
+    console.groupCollapsed(`[custom-ui] icon_color customizations (${ids.length})`);
     console.log(ids.join(", "));
-    console.groupEnd();
-  },
-
-  logIconColorUpdates(changes) {
-    const header = `[custom-ui] icon_color updates: ${changes.length}`;
-    if (changes.length === 1) {
-      console.log(`${header} (${changes[0]})`);
-      return;
-    }
-    console.group(header);
-    for (const change of changes) console.log(change);
     console.groupEnd();
   },
 
@@ -292,12 +281,14 @@ window.customUI = {
           let statesUpdated = false;
 
           // Debug tracing state, hoisted once per update (the debug getter
-          // reads localStorage; never call it in a loop). The tracer covers
-          // only icon_color from sources outside the template engine;
-          // templated entities are deliberately excluded because the updates
-          // log above already reports them. Tracing keeps no extra state:
-          // a first sighting is simply an entity with no previous applied
-          // state, and only incoming keys are scanned.
+          // reads localStorage; never call it in a loop). The tracer inventories
+          // custom-ui icon_color customizations whose value arrives already
+          // resolved in the attributes (static customize:, globs, Jinja
+          // Template attributes); values custom-ui computes itself through js
+          // templates are excluded here because the updates log already
+          // reports them. Tracing keeps no extra state: a first sighting is
+          // simply an entity with no previous applied state, and only
+          // incoming keys are scanned.
           const debug = window.customUI.debug;
           // Entities that predate this hook already have previous applied
           // states, so absence from previousStates cannot identify a first
@@ -305,7 +296,6 @@ window.customUI = {
           // one-time full scan (the only one) to seed the inventory.
           const seeding = debug && !window.customUI._iconColorSeeded;
           const newIds = debug ? [] : null;
-          const colorChanges = debug ? [] : null;
 
           const templatedKeys = Object.keys(states).filter(
             key => states[key].attributes?.templates
@@ -384,20 +374,20 @@ window.customUI = {
             }
           }
 
-          // Trace icon_color from sources outside the template engine (Template
-          // integration attributes, static customize: colors). Light by design:
-          // only incoming keys are visited. Templated entities are deliberately
-          // skipped here as well: the updates log above already reports their
-          // changes, so tracing them again would double-log every update of a
-          // chatty templated entity. Removals are changes too: an inventoried
-          // entity losing icon_color is logged as a change to unset.
+          // Trace custom-ui icon_color customizations with a resolved value
+          // (static customize:, globs, Jinja Template attributes). Light by
+          // design: only incoming keys are visited. Entities whose icon_color
+          // custom-ui computes itself (js templates) are skipped: the updates
+          // log already reports their changes. Removals are changes too: a
+          // customization losing its color is logged as a change to unset.
           if (debug) {
             if (seeding) {
               // One-time full scan at trace start: entities that predate the
               // hook already have previous states, so seed the inventory
-              // from the merged post-template states, skipping templated
-              // entities (covered by the updates log). This is the only
-              // full-states scan in the tracer.
+              // from the merged post-template states, skipping entities
+              // whose icon_color custom-ui computes itself in js templates
+              // (covered by the updates log). This is the only full-states
+              // scan in the tracer.
               window.customUI._iconColorSeeded = true;
               for (const key in states) {
                 if (
@@ -419,12 +409,14 @@ window.customUI = {
                 }
                 const previousColor = previous.attributes?.icon_color;
                 if (previousColor !== newColor) {
-                  colorChanges.push(`${key}: ${previousColor ?? "unset"} -> ${newColor ?? "unset"}`);
+                  // Ride in the regular updates log: the entity keeps its
+                  // per-domain fold, and the transition is part of the
+                  // entry, so no separate icon_color log is needed.
+                  changedEntities.push(`${key}: ${previousColor ?? "unset"} -> ${newColor ?? "unset"}`);
                 }
               }
             }
-            if (newIds.length > 0) window.customUI.logIconColorInventory(newIds);
-            if (colorChanges.length > 0) window.customUI.logIconColorUpdates(colorChanges);
+            if (newIds.length > 0) window.customUI.logIconColorCustomizations(newIds);
           }
 
           if (window.customUI.debug && changedEntities.length > 0) {
