@@ -179,12 +179,17 @@ window.customUI = {
       }
 
       const template = templates[key];
+      // Templates always read the RAW attributes of their own entity: after pass 1
+      // entity.attributes may already contain templated values, and a self-referencing
+      // template (e.g. friendly_name reading attributes.friendly_name) would append its
+      // own output again on pass 2 (see #180). Cross-entity reads still see pass-1
+      // results through states/entities.
       const value = window.customUI.computeTemplate(
         template,
         hass,
         states,
         entity,
-        entity.attributes,
+        entity.untemplated_attributes ?? entity.attributes,
         entity.untemplated_attributes?.[key] ?? entity.attributes[key],
         entity.untemplated_state ?? entity.state
       );
