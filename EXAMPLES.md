@@ -364,6 +364,8 @@ homeassistant:
 # HA's replacements for friendly_name in templates are entity_name(), device_name()
 # and area_name(), introduced with the 2026.11 naming change:
 # https://www.home-assistant.io/blog/2026/11/04/release-202611/
+# WARNING: templating a name from state re-renders every card title on every state
+# change of that entity — costly for frequently updating entities.
 # Shown only as a reference for the template techniques (glob customization, `/_/g`
 # replace, escaped quotes in the returned value).
     sensor.*_sensor_light_level_raw:
