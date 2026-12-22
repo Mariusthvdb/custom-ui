@@ -1,6 +1,6 @@
 // === Meta ===
 const Name = "Custom-ui";
-const Version = "20261220-beta8";
+const Version = "202612-beta2";
 const Description = "add attributes icon_color, templates and media-source support";
 const Url = "https://github.com/Mariusthvdb/custom-ui";
 
@@ -242,6 +242,33 @@ window.customUI = {
     console.groupEnd();
   },
 
+  // Debug helpers for icon_color from sources OUTSIDE custom-ui's template
+  // engine: a Template integration sensor computes icon_color with Jinja on
+  // the backend and a static customize: color never changes, so both arrive
+  // as plain, fully resolved attributes. Templated entities are deliberately
+  // not traced here: their changes are already reported by the updates log
+  // (logChangedEntities above), and tracing them again would double-log every
+  // update of a chatty templated entity. Two logs cover the outside sources:
+  // a one-time inventory (first sighting of any non-templated entity carrying
+  // icon_color, typically in the first states payload) and an updates log
+  // for actual value changes only, styled like logChangedEntities above.
+  logIconColorInventory(ids) {
+    console.groupCollapsed(`[custom-ui] icon_color entities (${ids.length})`);
+    console.log(ids.join(", "));
+    console.groupEnd();
+  },
+
+  logIconColorUpdates(changes) {
+    const header = `[custom-ui] icon_color updates: ${changes.length}`;
+    if (changes.length === 1) {
+      console.log(`${header} (${changes[0]})`);
+      return;
+    }
+    console.group(header);
+    for (const change of changes) console.log(change);
+    console.groupEnd();
+  },
+
   // Install a hook to update the states with template attributes
   installTemplateAttributesHook() {
     customElements.whenDefined("home-assistant").then(() => {
@@ -263,6 +290,22 @@ window.customUI = {
           const updatedStates = { ...states };
           const changedEntities = [];
           let statesUpdated = false;
+
+          // Debug tracing state, hoisted once per update (the debug getter
+          // reads localStorage; never call it in a loop). The tracer covers
+          // only icon_color from sources outside the template engine;
+          // templated entities are deliberately excluded because the updates
+          // log above already reports them. Tracing keeps no extra state:
+          // a first sighting is simply an entity with no previous applied
+          // state, and only incoming keys are scanned.
+          const debug = window.customUI.debug;
+          // Entities that predate this hook already have previous applied
+          // states, so absence from previousStates cannot identify a first
+          // sighting. The first debug-enabled update therefore runs a
+          // one-time full scan (the only one) to seed the inventory.
+          const seeding = debug && !window.customUI._iconColorSeeded;
+          const newIds = debug ? [] : null;
+          const colorChanges = debug ? [] : null;
 
           const templatedKeys = Object.keys(states).filter(
             key => states[key].attributes?.templates
@@ -339,6 +382,49 @@ window.customUI = {
               states[key] = previousEntity;
               statesUpdated = true;
             }
+          }
+
+          // Trace icon_color from sources outside the template engine (Template
+          // integration attributes, static customize: colors). Light by design:
+          // only incoming keys are visited. Templated entities are deliberately
+          // skipped here as well: the updates log above already reports their
+          // changes, so tracing them again would double-log every update of a
+          // chatty templated entity. Removals are changes too: an inventoried
+          // entity losing icon_color is logged as a change to unset.
+          if (debug) {
+            if (seeding) {
+              // One-time full scan at trace start: entities that predate the
+              // hook already have previous states, so seed the inventory
+              // from the merged post-template states, skipping templated
+              // entities (covered by the updates log). This is the only
+              // full-states scan in the tracer.
+              window.customUI._iconColorSeeded = true;
+              for (const key in states) {
+                if (
+                  states[key]?.attributes?.icon_color !== undefined &&
+                  !states[key].attributes.templates
+                ) {
+                  newIds.push(key);
+                }
+              }
+            } else {
+              for (const key in obj.states) {
+                const entity = states[key];
+                if (!entity?.attributes || entity.attributes.templates) continue;
+                const newColor = entity.attributes.icon_color;
+                const previous = previousStates[key];
+                if (!previous) {
+                  if (newColor !== undefined) newIds.push(key);
+                  continue;
+                }
+                const previousColor = previous.attributes?.icon_color;
+                if (previousColor !== newColor) {
+                  colorChanges.push(`${key}: ${previousColor ?? "unset"} -> ${newColor ?? "unset"}`);
+                }
+              }
+            }
+            if (newIds.length > 0) window.customUI.logIconColorInventory(newIds);
+            if (colorChanges.length > 0) window.customUI.logIconColorUpdates(colorChanges);
           }
 
           if (window.customUI.debug && changedEntities.length > 0) {
