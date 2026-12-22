@@ -143,8 +143,8 @@ homeassistant:
         entity_picture: >
           var id = entity.entity_id.split('.')[1];
           var path = 'media-source://media_source/local/images/family/';
-          return state === 'not_home' || state === 'unknown'
-          ? path + id + '_not_home.png' : path + id + '.jpg';
+          if (state === 'not_home' || state === 'unknown') return path + id + '_not_home.png';
+          return path + id + '.jpg';
 
     light.garden_spot_*:
       icon: mdi:spotlight-beam
@@ -481,6 +481,20 @@ Alternatively, you can use the ternary notation, which makes for neat and short 
         <<: &state_color
           icon_color: >
             return state === 'on' ? 'var(--primary-color)' : 'grey';
+```
+
+The same media-source entity pictures from the example above, as a ternary: custom-ui
+resolves the media-source URIs and serves the picture from your media share
+(released in 20261221, background: TECHNICAL.md#media-source-resolution).
+```yaml
+  customize_glob:
+    person:
+      templates:
+        entity_picture: >
+          var id = entity.entity_id.split('.')[1];
+          var path = 'media-source://media_source/local/images/family/';
+          return state === 'not_home' || state === 'unknown'
+          ? path + id + '_not_home.png' : path + id + '.jpg';
 ```
 
 ### Single line notation
