@@ -345,7 +345,6 @@ homeassistant:
 ##########################################################################################
 
     sensor.owm_wind_bearing:
-      friendly_name: Wind bearing
       templates: &direction_icon
         icon: >
           var icons = ['mdi:arrow-down','mdi:arrow-bottom-left','mdi:arrow-left',
