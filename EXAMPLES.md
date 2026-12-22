@@ -355,15 +355,14 @@ homeassistant:
           if (quadrant < icons.length) return icons[quadrant];
           return 'mdi:arrow-down';
 
-# below is somewhat over the top, but it prevents one from creating template sensors for
-# each and every light_level sensor
-# it first creates the function to capitalize the first letter.
-# also note the replace technique `/_/g`, necessary to replace all
-# occurences of an '_'. The new function replaceAll() seems not to work just yet in all
-# browsers. Lastly, note the 'escaped quotes', using `\'string\'`, necessary to have a quoted string
-# in the returned value.
-# btw, this is a glob customization so should go under `customize_glob:`
-
+# LEGACY EXAMPLE: not recommended for new configurations — Home Assistant is moving
+# display names to the entity registry, which this template cannot affect. Existing
+# configs like this one keep working, and custom-ui will support templated
+# friendly_name for as long as Home Assistant does.
+# See HA's naming recommendations:
+# https://www.home-assistant.io/docs/configuration/customizing-entities/#recommendations-on-entity-naming-and-related-elements
+# Shown only as a reference for the template techniques (glob customization, `/_/g`
+# replace, escaped quotes in the returned value).
     sensor.*_sensor_light_level_raw:
       templates:
         friendly_name: >
