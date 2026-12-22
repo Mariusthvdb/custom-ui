@@ -363,7 +363,7 @@ homeassistant:
 # https://www.home-assistant.io/docs/configuration/customizing-entities/#recommendations-on-entity-naming-and-related-elements
 # HA's replacements for friendly_name in templates are entity_name(), device_name()
 # and area_name(), introduced with the 2026.11 naming change:
-# https://www.home-assistant.io/blog/2026/11/03/naming-things-in-home-assistant/
+# https://www.home-assistant.io/blog/2026/11/04/release-202611/
 # Shown only as a reference for the template techniques (glob customization, `/_/g`
 # replace, escaped quotes in the returned value).
     sensor.*_sensor_light_level_raw:
