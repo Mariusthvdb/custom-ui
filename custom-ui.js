@@ -542,7 +542,6 @@ window.customUI = {
           this._iconStyle = { color };
         }
       };
-}
     });
   },
 
