@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Questions and configuration help
+    url: https://github.com/Mariusthvdb/custom-ui/discussions
+    about: For questions about how to configure custom-ui, please open a Discussion instead of an issue.
