@@ -526,55 +526,23 @@ window.customUI = {
       const stateBadge = customElements.get("state-badge");
       if (!stateBadge) return;
 
-      // Reapply the icon_color on every update pass, via willUpdate, after the
-      // original has run. The frontend's state-badge rebuilds _iconStyle from
-      // scratch in willUpdate not only when stateObj changes, but also for the
-      // brands access token (rotated by the frontend every ~30 minutes), dark
-      // mode, the connection, stateColor and the override properties. A hook
-      // that only reacts to stateObj changes loses the colour on those passes
-      // until the entity's next state update (#182).
-      if (stateBadge.prototype?.willUpdate) {
-        const originalWillUpdate = stateBadge.prototype.willUpdate;
-
-        stateBadge.prototype.willUpdate = function customWillUpdate(changedProps) {
-          originalWillUpdate.call(this, changedProps);
-
-          const attrs = this.stateObj?.attributes;
-          const color = attrs?.icon_color;
-          const hasPicture = !!attrs?.entity_picture;
-
-          // Write only when the badge's own style has drifted from the wanted
-          // colour (state change, or the frontend wiped it on brands token
-          // rotation / dark mode / ...). On a correct pass this is a read of
-          // three properties and the badge is left untouched.
-          if (color && !hasPicture && this._iconStyle?.color !== color) {
-            this.style.backgroundImage = "";
-            this._showIcon = true;
-            this._iconStyle = { color };
-          }
-        };
-      } else if (stateBadge.prototype?.updated) {
-        // Fallback for frontends without willUpdate on state-badge: the older
-        // stateObj-based hook, which does not survive brands token rotation.
-        const originalUpdated = stateBadge.prototype.updated;
-
-        stateBadge.prototype.updated = function customUpdated(changedProps) {
-          if (!changedProps.has("stateObj")) {
-            return originalUpdated.call(this, changedProps);
-          }
-
-          const color = this.stateObj?.attributes?.icon_color;
-          const hasPicture = !!this.stateObj?.attributes?.entity_picture;
-
-          if (color && !hasPicture) {
-            this.style.backgroundImage = "";
-            this._showIcon = true;
-            this._iconStyle = { color };
-          }
-
-          return originalUpdated.call(this, changedProps);
-        };
-      }
+      // Reapply the icon_color after the original willUpdate has run. The
+      // frontend rebuilds _iconStyle in willUpdate not only when stateObj
+      // changes, but also on brands access token rotation (~30 minutes), dark
+      // mode and other reactive properties, which wiped our colour (#182).
+      // Write only when the badge's own style has drifted from the wanted
+      // colour, so correct passes are left untouched.
+      const originalWillUpdate = stateBadge.prototype.willUpdate;
+      stateBadge.prototype.willUpdate = function customWillUpdate(changedProps) {
+        originalWillUpdate.call(this, changedProps);
+        const color = this.stateObj?.attributes?.icon_color;
+        if (color && !this.stateObj?.attributes?.entity_picture && this._iconStyle?.color !== color) {
+          this.style.backgroundImage = "";
+          this._showIcon = true;
+          this._iconStyle = { color };
+        }
+      };
+}
     });
   },
 
