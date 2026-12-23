@@ -543,7 +543,11 @@ window.customUI = {
           const color = attrs?.icon_color;
           const hasPicture = !!attrs?.entity_picture;
 
-          if (color && !hasPicture) {
+          // Write only when the badge's own style has drifted from the wanted
+          // colour (state change, or the frontend wiped it on brands token
+          // rotation / dark mode / ...). On a correct pass this is a read of
+          // three properties and the badge is left untouched.
+          if (color && !hasPicture && this._iconStyle?.color !== color) {
             this.style.backgroundImage = "";
             this._showIcon = true;
             this._iconStyle = { color };
