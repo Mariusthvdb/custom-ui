@@ -8,7 +8,16 @@ const Url = "https://github.com/Mariusthvdb/custom-ui";
 // hass.states is never modified). Fixed, no YAML options.
 const HideCustomUiTemplates = "templates";
 
-const customUI = {
+console.groupCollapsed(
+  `%c ${Name} ${Version} is installed \n%c ${Description} `,
+  "color: gold; font-weight: bold; background: black",
+  "color: white; font-weight: bold; background: steelblue"
+);
+console.log("Readme:", Url);
+console.groupEnd();
+
+// Define the custom-ui object and its methods
+window.customUI = {
   // Cache of compiled template functions, keyed by function body
   _templateCache: new Map(),
 
@@ -925,8 +934,7 @@ const customUI = {
   },
 
   async init(timeout = 60000) {
-    if (this.initDone || this.initializing) return;
-    this.initializing = true;
+    if (this.initDone) return;
     try {
       const main = await new Promise((resolve, reject) => {
         const intervalId = setInterval(() => {
@@ -946,20 +954,13 @@ const customUI = {
       this.initDone = true;
 
       window.CUSTOM_UI_LIST = window.CUSTOM_UI_LIST || [];
-      const registration = {
+      window.CUSTOM_UI_LIST.push({
         name: Name,
         version: `${Version} ${Description}`,
         url: Url
-      };
-      const index = window.CUSTOM_UI_LIST.findIndex(
-        entry => entry.name === Name && entry.url === Url
-      );
-      if (index === -1) window.CUSTOM_UI_LIST.push(registration);
-      else window.CUSTOM_UI_LIST[index] = registration;
+      });
     } catch (e) {
       console.error("[custom-ui] initialization failed", e);
-    } finally {
-      this.initializing = false;
     }
   },
 
@@ -993,18 +994,5 @@ const customUI = {
   }
 };
 
-if (window.customUI) {
-  console.warn(
-    "[custom-ui] duplicate resource evaluation ignored; reload the page to install a different version"
-  );
-} else {
-  console.groupCollapsed(
-    `%c ${Name} ${Version} is installed \n%c ${Description} `,
-    "color: gold; font-weight: bold; background: black",
-    "color: white; font-weight: bold; background: steelblue"
-  );
-  console.log("Readme:", Url);
-  console.groupEnd();
-  window.customUI = customUI;
-  window.customUI.init();
-}
+// Initialize the custom-ui component
+window.customUI.init();
