@@ -15,6 +15,8 @@ Custom-ui was developed a long time ago, before Home Assistant introduced the mo
 
 Home Assistant itself warns against overloading your entities with extra attributes, especially templated ones, and **actively discourages frontend plugins like custom-ui**.
 
+Custom-ui does not re-introduce a templated `friendly_name` as the display name where the newer HA frontend uses entity-registry naming; see the [template naming caveat](EXAMPLES.md#templates).
+
 So, if you want dashboard customization, prefer core features where possible.
 
 If you need more, especially if you want to use templates, consider using [UIX](https://uix.lf.technology/) by @dcapslock, which allows the user to modify almost anything in the modern UI (the Frontend).
