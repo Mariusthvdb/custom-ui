@@ -356,10 +356,8 @@ homeassistant:
           if (quadrant < icons.length) return icons[quadrant];
           return 'mdi:arrow-down';
 
-# LEGACY EXAMPLE: not recommended for new configurations. Custom-ui still templates
-# the friendly_name attribute, but native HA displays it only where the frontend reads
-# that attribute. Where HA uses the entity-registry name via formatEntityName(), the
-# custom-ui template is not used for the displayed name.
+# LEGACY EXAMPLE: not recommended for new configurations; see "Templates" above for
+# when a templated friendly_name is displayed.
 # See HA's naming recommendations:
 # https://www.home-assistant.io/docs/configuration/customizing-entities/#recommendations-on-entity-naming-and-related-elements
 # HA's replacements for friendly_name in templates are entity_name(), device_name()
