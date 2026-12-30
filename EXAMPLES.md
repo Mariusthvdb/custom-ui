@@ -22,6 +22,8 @@ homeassistant:
 Custom-ui's `templates` attribute allows you to inject your own expressions and code, using JavaScript or template literals, in order to override entity attributes.
 Within the code / template literals, you have full access to the entity's state object.
 
+Custom-ui can template any attribute, including an existing `friendly_name`. A templated `friendly_name` is displayed only where the native HA frontend reads that attribute. Where HA uses the [newer naming scheme](https://www.home-assistant.io/dashboards/naming/)—the entity-registry name via `formatEntityName()`—the custom-ui template is not used for the displayed name.
+
 In order for a template to return "nothing", return `null` from your template. Note that `null` can only be returned using code format,
 as template literal format always returns a string.
 
@@ -354,10 +356,8 @@ homeassistant:
           if (quadrant < icons.length) return icons[quadrant];
           return 'mdi:arrow-down';
 
-# LEGACY EXAMPLE: not recommended for new configurations — Home Assistant resolves
-# display names from the entity registry (since 2026.11), which this template cannot
-# affect. The attribute is still templated, but Home Assistant does not display it,
-# and custom-ui does not re-introduce that display on the new architecture.
+# LEGACY EXAMPLE: not recommended for new configurations; see "Templates" above for
+# when a templated friendly_name is displayed.
 # See HA's naming recommendations:
 # https://www.home-assistant.io/docs/configuration/customizing-entities/#recommendations-on-entity-naming-and-related-elements
 # HA's replacements for friendly_name in templates are entity_name(), device_name()
