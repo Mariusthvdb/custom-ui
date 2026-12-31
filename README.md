@@ -50,7 +50,7 @@ very compact customizations. Check the [examples](EXAMPLES.md) how.
 
 ### Manual Installation
 
-1. Download [custom-ui.js](https://raw.githubusercontent.com/Mariusthvdb/custom-ui/master/custom-ui.js) (raw file; the 2026 build, for HA 2026.1+ — use `legacy/custom-ui.js` on older versions)
+1. Download [custom-ui.js](https://raw.githubusercontent.com/Mariusthvdb/custom-ui/master/custom-ui.js) (raw file; this build requires HA 2027.1+ and has no legacy fallback—use the latest 2026 release on older versions)
 2. Place the file in your `config/www` folder or any subfolders.
 3. Include the card code in your `ui-lovelace-card.yaml`
 
@@ -66,7 +66,7 @@ or when using the UI, click
 
 ### Installation and tracking with the Marketplace
 
-Since Home Assistant 2026.11, HACS is built in as the Marketplace (Settings > Marketplace); on older versions, install HACS first.
+This build is offered in the Marketplace only on HA 2027.1 or newer; older versions should use the latest 2026 release.
 
 1. Add this repository as a custom repository in the Marketplace (menu > Custom repositories).
 2. Search for `custom-ui` and add it.
@@ -83,7 +83,7 @@ Since Home Assistant 2026.11, HACS is built in as the Marketplace (Settings > Ma
 ### Other installation methods
 See [INSTALLING](INSTALLING.md)
 
-The Marketplace serves `custom-ui.js` (the 2026 build) and requires HA 2026.1 or newer (see `hacs.json`); on older HA versions this repository is not listed in the Marketplace — install `legacy/custom-ui.js` manually as described above.
+The Marketplace serves this `custom-ui.js` build with a minimum of HA 2027.1.0b0 (the 2027.1 beta; see `hacs.json`); on older HA versions this build is not listed—use the latest 2026 release.
 
 ## What's new in the 20261221 release
 

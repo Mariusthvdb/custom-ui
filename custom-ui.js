@@ -1,20 +1,12 @@
 // === Meta ===
 const Name = "Custom-ui";
-const Version = "202701-beta2";
+const Version = "202701-beta3";
 const Description = "apply custom icon_color, evaluate templates and media-source in attributes";
 const Url = "https://github.com/Mariusthvdb/custom-ui";
 
 // custom-ui's own attribute hidden in more-info dialogs (display-only;
 // hass.states is never modified). Fixed, no YAML options.
 const HideCustomUiTemplates = "templates";
-
-console.groupCollapsed(
-  `%c ${Name} ${Version} is installed \n%c ${Description} `,
-  "color: gold; font-weight: bold; background: black",
-  "color: white; font-weight: bold; background: steelblue"
-);
-console.log("Readme:", Url);
-console.groupEnd();
 
 // Define the custom-ui object and its methods
 window.customUI = {
@@ -41,11 +33,6 @@ window.customUI = {
   // resolve_media request is sent. Without this, a broken media-source URI would be
   // re-requested on every single state update.
   _mediaSourceRetryNotBefore: new Map(),
-
-  // Reference to the home-assistant element hosting the hass object, updated on
-  // every _updateHass call. Needed to force a template re-evaluation after an
-  // asynchronous media-source resolution completes.
-  _hassHost: null,
 
   // Debug logging follows this browser's own HA toggle (Settings > Tools > Debug
   // writes the localStorage "debugConnection" key), so each browser debugs independently.
@@ -131,7 +118,6 @@ window.customUI = {
       const pending = this.resolveMediaSource(hass, value)
         .then(() => {
           this._mediaSourceRetryNotBefore.delete(value);
-          const host = this._hassHost;
           const nowUrl = this._mediaSourceCache.get(value)?.url;
           // Only force a template re-evaluation when the resolved URL actually
           // changed, to avoid update loops.
@@ -140,11 +126,7 @@ window.customUI = {
             while (this._mediaSourceApplied.size > 500) {
               this._mediaSourceApplied.delete(this._mediaSourceApplied.keys().next().value);
             }
-            if (this._refreshTemplates) {
-              this._refreshTemplates();
-            } else if (host?._updateHass && host.hass?.states) {
-              host._updateHass({ states: { ...host.hass.states } });
-            }
+            this._refreshTemplates?.();
           }
         })
         .catch((e) => {
@@ -436,161 +418,6 @@ window.customUI = {
     console.groupCollapsed(`[custom-ui] icon_color customizations (${ids.length})`);
     console.log(ids.join(", "));
     console.groupEnd();
-  },
-
-  // Install a hook to update the states with template attributes
-  installTemplateAttributesHook() {
-    customElements.whenDefined("home-assistant").then(() => {
-      const homeAssistant = customElements.get("home-assistant");
-      if (!homeAssistant?.prototype?._updateHass) return;
-
-      const originalUpdate = homeAssistant.prototype._updateHass;
-
-      homeAssistant.prototype._updateHass = function update(obj) {
-        // Keep a reference to the host so asynchronous media-source resolutions
-        // can force a template re-evaluation once the signed URL is known.
-        window.customUI._hassHost = this;
-
-        if (obj.states) {
-          // HA supplies a complete snapshot. Merging the previous one revives removed entities.
-          const previousStates = this.hass?.states || {};
-          const states = { ...obj.states };
-          const hass = { ...this.hass, ...obj, states };
-          const changedEntities = [];
-          let statesUpdated = false;
-
-          // Debug tracing state, hoisted once per update (the debug getter
-          // reads localStorage; never call it in a loop). The tracer inventories
-          // custom-ui icon_color customizations whose value arrives already
-          // resolved in the attributes (static customize:, globs, Jinja
-          // Template attributes); values custom-ui computes itself through js
-          // templates are excluded here because the updates log already
-          // reports them. Tracing keeps no extra state: a first sighting is
-          // simply an entity with no previous applied state, and only
-          // incoming keys are scanned.
-          const debug = window.customUI.debug;
-          // Entities that predate this hook already have previous applied
-          // states, so absence from previousStates cannot identify a first
-          // sighting. The first debug-enabled update therefore runs a
-          // one-time full scan (the only one) to seed the inventory.
-          const seeding = debug && !window.customUI._iconColorSeeded;
-          const newIds = debug ? [] : null;
-
-          const templatedKeys = Object.keys(states).filter(
-            key => states[key].attributes?.templates
-          );
-          const updatedStates = window.customUI.evaluateTemplates(hass, states, templatedKeys);
-
-          for (const key of templatedKeys) {
-            const entity = states[key];
-            const newEntity = updatedStates[key];
-            const templateKeys = Object.keys(entity.attributes.templates);
-            const previousEntity = previousStates[key];
-            // Emit a new state object only when the templated output differs from
-            // the previously APPLIED value (previousStates holds the already-templated
-            // entity). Comparing against the raw input would always differ for a
-            // resolved media-source URL, re-emitting a new object on every update —
-            // and each new object identity re-renders cards, making picture cards
-            // re-resolve media-source:// over the WebSocket every time (log flood).
-            const changed = templateKeys.some(
-              templateKey =>
-                JSON.stringify(previousEntity?.attributes?.[templateKey]) !==
-                JSON.stringify(newEntity.attributes[templateKey])
-            );
-
-            // Compare the RAW incoming entity against the raw values of the previously
-            // applied one. The incoming object may itself be an already-templated entity
-            // (e.g. after a media-source refresh), so normalize through untemplated_* on both
-            // sides; object identity can't be used. Include last_changed/last_updated/
-            // context so repeated state reports with fresh timestamps are preserved.
-            const rawState = entity.untemplated_state ?? entity.state;
-            const rawAttrs = entity.untemplated_attributes ?? entity.attributes;
-            const prevRawState = previousEntity
-              ? previousEntity.untemplated_state ?? previousEntity.state
-              : undefined;
-            const prevRawAttrs = previousEntity
-              ? previousEntity.untemplated_attributes ?? previousEntity.attributes
-              : undefined;
-            const rawChanged =
-              !previousEntity ||
-              rawState !== prevRawState ||
-              JSON.stringify(rawAttrs) !== JSON.stringify(prevRawAttrs) ||
-              entity.last_changed !== previousEntity.last_changed ||
-              entity.last_updated !== previousEntity.last_updated ||
-              JSON.stringify(entity.context) !== JSON.stringify(previousEntity.context);
-
-            if (changed || rawChanged) {
-              // Apply the incoming entity with templates evaluated, so real state
-              // updates are never dropped.
-              states[key] = newEntity;
-              statesUpdated = true;
-              if (changed) changedEntities.push(entity.entity_id);
-            } else if (states[key] !== previousEntity) {
-              // Content unchanged but the incoming raw object replaced the applied one
-              // in the snapshot: restore the previously applied object for stable
-              // identity, so cards don't re-render on every hass update.
-              states[key] = previousEntity;
-              statesUpdated = true;
-            }
-          }
-
-          // Trace custom-ui icon_color customizations with a resolved value
-          // (static customize:, globs, Jinja Template attributes). Light by
-          // design: only incoming keys are visited. Entities whose icon_color
-          // custom-ui computes itself (js templates) are skipped: the updates
-          // log already reports their changes. Removals are changes too: a
-          // customization losing its color is logged as a change to unset.
-          if (debug) {
-            if (seeding) {
-              // One-time full scan at trace start: entities that predate the
-              // hook already have previous states, so seed the inventory
-              // from the merged post-template states, skipping entities
-              // whose icon_color custom-ui computes itself in js templates
-              // (covered by the updates log). This is the only full-states
-              // scan in the tracer.
-              window.customUI._iconColorSeeded = true;
-              for (const key in states) {
-                if (
-                  states[key]?.attributes?.icon_color !== undefined &&
-                  !states[key].attributes.templates
-                ) {
-                  newIds.push(key);
-                }
-              }
-            } else {
-              for (const key in obj.states) {
-                const entity = states[key];
-                if (!entity?.attributes || entity.attributes.templates) continue;
-                const newColor = entity.attributes.icon_color;
-                const previous = previousStates[key];
-                if (!previous) {
-                  if (newColor !== undefined) newIds.push(key);
-                  continue;
-                }
-                const previousColor = previous.attributes?.icon_color;
-                if (previousColor !== newColor) {
-                  // Ride in the regular updates log: the entity keeps its
-                  // per-domain fold, and the transition is part of the
-                  // entry, so no separate icon_color log is needed.
-                  changedEntities.push(`${key}: ${previousColor ?? "unset"} -> ${newColor ?? "unset"}`);
-                }
-              }
-            }
-            if (newIds.length > 0) window.customUI.logIconColorCustomizations(newIds);
-          }
-
-          if (window.customUI.debug && changedEntities.length > 0) {
-            window.customUI.logChangedEntities(changedEntities);
-          }
-
-          if (statesUpdated) {
-            obj = { ...obj, states: { ...states } };
-          }
-        }
-
-        return originalUpdate.call(this, obj);
-      };
-    });
   },
 
   // Install a hook to update the entity card with custom styling
@@ -916,21 +743,44 @@ window.customUI = {
     }
   },
 
+  isHa2027OrNewer(version) {
+    const match = /^(\d{4})\.(\d{1,2})(?:\.|$)/.exec(version || "");
+    if (!match) return false;
+    const year = Number(match[1]);
+    const minor = Number(match[2]);
+    return year > 2027 || (year === 2027 && minor >= 1);
+  },
+
+  logStartupBanner() {
+    console.groupCollapsed(
+      `%c ${Name} ${Version} is installed \n%c ${Description} `,
+      "color: gold; font-weight: bold; background: black",
+      "color: white; background: steelblue"
+    );
+    console.log("Readme:", Url);
+    console.groupEnd();
+  },
+
   // Install all hooks
   installCustomHooks(host) {
+    const version = host.hass?.config?.version;
+    if (!this.isHa2027OrNewer(version)) {
+      console.warn(
+        `[custom-ui] ${Name} ${Version} requires Home Assistant 2027.1 or newer; ` +
+        `found ${version || "unknown"}. No hooks were installed.`
+      );
+      return false;
+    }
+    if (!this.installStateView(host)) {
+      console.warn("[custom-ui] Unsupported entity states provider. No hooks were installed.");
+      return false;
+    }
     this.installEntityCardStylingHook();
     this.installButtonCardStylingHook();
     this.installTileCardStylingHook();
     this.installStateBadgeStylingHook();
     this.installUiFilterHook();
-    if (Object.getOwnPropertyDescriptor(host.hass, "states")?.get) {
-      if (!this.installStateView(host)) {
-        console.warn("[custom-ui] Unsupported entity states provider");
-      }
-    } else {
-      this.installTemplateAttributesHook();
-      queueMicrotask(() => host._updateHass({ states: host.hass.states }));
-    }
+    return true;
   },
 
   async init(timeout = 60000) {
@@ -950,7 +800,8 @@ window.customUI = {
           reject(new Error("Timed out waiting for Home Assistant states"));
         }, timeout);
       });
-      this.installCustomHooks(main);
+      if (!this.installCustomHooks(main)) return;
+      this.logStartupBanner();
       this.initDone = true;
 
       window.CUSTOM_UI_LIST = window.CUSTOM_UI_LIST || [];

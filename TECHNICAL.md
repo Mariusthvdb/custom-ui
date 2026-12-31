@@ -11,7 +11,7 @@ When a custom-ui `templates` attribute returns a `media-source://` string, custo
 1. resolves it via the authenticated HA WebSocket command `media_source/resolve_media`, so the browser never performs an unauthenticated fetch;
 2. substitutes the resolved signed URL into the templated attribute in the frontend's copy of the state, so cards can render it;
 3. caches the signed URL for 23 hours (Home Assistant signs media content URLs for 24 hours, `CONTENT_AUTH_EXPIRY_TIME`), refreshing a little before the signature expires, so the attribute value stays stable and the browser does not reload the image on every state update;
-4. re-applies the states (`host._updateHass({ states: { ...host.hass.states } })`) when a resolved URL actually changes, so templates re-evaluate without an update loop.
+4. re-evaluates the derived state view through `_refreshTemplates` when a resolved URL actually changes, so templates update without an update loop.
 
 The cache is keyed by the exact string a template returned. A template that embeds a changing value (a state, a timestamp, ...) produces a new key, and therefore one `resolve_media` call, on every state update; the cache is capped at 500 entries with a one-time console warning, so such a template becomes visible instead of silently flooding the WebSocket log. A failing URI is negatively cached and retried at most once per 5 minutes (bounded at 200 entries). The signed URL and its `authSig` are never logged, not even with debug enabled.
 

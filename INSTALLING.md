@@ -3,7 +3,7 @@ The two main methods for installation are described in the [README](README.md).
 
 ## Downloading custom-ui
 1. Create a new folder under your resources folder (`/www`). Suggestion: `custom-ui`.
-2. Copy the [custom-ui.js](custom-ui.js) file to that folder (the 2026 build, HA 2026.1+; use `legacy/custom-ui.js` on older versions).
+2. Copy the [custom-ui.js](custom-ui.js) file to that folder (this build requires HA 2027.1+; no legacy fallback is included—use the latest 2026 release on older versions). Manual installation on an older version logs a warning and installs no hooks.
 
 ## UI - The Modern way
 For the official docs on this, see [Registering Resources](https://developers.home-assistant.io/docs/frontend/custom-ui/registering-resources)
