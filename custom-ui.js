@@ -734,9 +734,6 @@ window.customUI = {
         if (window.customUI.debug) console.warn("[custom-ui] fallback sweep skipped:", e);
       }
     }, 1000);
-    if (window.customUI.debug) {
-      console.log("[custom-ui] states/more-info filter installed");
-    }
     if (onStatesPage()) {
       scan(document.documentElement, false);
       watchShadowRoots(document.documentElement);
