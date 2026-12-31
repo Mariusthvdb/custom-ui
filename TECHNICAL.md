@@ -11,7 +11,7 @@ When a custom-ui `templates` attribute returns a `media-source://` string, custo
 1. resolves it via the authenticated HA WebSocket command `media_source/resolve_media`, so the browser never performs an unauthenticated fetch;
 2. substitutes the resolved signed URL into the templated attribute in the frontend's copy of the state, so cards can render it;
 3. caches the signed URL for 23 hours (Home Assistant signs media content URLs for 24 hours, `CONTENT_AUTH_EXPIRY_TIME`), refreshing a little before the signature expires, so the attribute value stays stable and the browser does not reload the image on every state update;
-4. re-applies the states (`host._updateHass({ states: { ...host.hass.states } })`) when a resolved URL actually changes, so templates re-evaluate without an update loop.
+4. re-evaluates the derived state view through `_refreshTemplates` when a resolved URL actually changes, so templates update without an update loop.
 
 The cache is keyed by the exact string a template returned. A template that embeds a changing value (a state, a timestamp, ...) produces a new key, and therefore one `resolve_media` call, on every state update; the cache is capped at 500 entries with a one-time console warning, so such a template becomes visible instead of silently flooding the WebSocket log. A failing URI is negatively cached and retried at most once per 5 minutes (bounded at 200 entries). The signed URL and its `authSig` are never logged, not even with debug enabled.
 
@@ -28,16 +28,24 @@ The resolver only processes values returned by custom-ui templates. It does not 
 
 ## Signature redaction
 
-On the Tools -> States page and inside every more-info dialog, any URL query string carrying `authSig=` or `signature=` is cut from the displayed text, so a signed media URL renders as its plain path (`/media/local/x.png?authSig=...` -> `/media/local/x.png`).
+Signature redaction is **opt-in and disabled by default**. To enable it in a specific browser, run this in the browser console and then reload:
+
+```js
+localStorage.setItem("customUiSignatureFilter", "true");
+```
+
+To disable it, run `localStorage.removeItem("customUiSignatureFilter")` and reload.
+
+When enabled, a URL query string carrying `authSig=` or `signature=` in ordinary rendered text on the Tools -> States page or in normal more-info Details is cut from the displayed text, so a signed media URL renders as its plain path (`/media/local/x.png?authSig=...` -> `/media/local/x.png`). When disabled, Tools -> States/full-document signature scans and non-dialog shadow-root observation are skipped; the observation needed for more-info template hiding remains.
 
 This is display masking only:
 
 - `hass.states` is never modified; cards and entity pictures keep working with the full signed URLs.
-- Editable fields (the States "Set State" editor) are never rewritten, so saving a state keeps the real value.
+- Raw `{}` YAML/CodeMirror views and editable fields are never rewritten. Raw `{}` therefore remains fully raw, and saving an editable state keeps the real value. Leaving CodeMirror untouched also avoids editor rerender loops.
 - Home Assistant's Copy buttons read the original value, so copied text can still contain a signature; treat it as sensitive.
 - Anything that re-exports attributes over the API still carries signatures.
 
-The more-info dialog also hides the custom-ui bookkeeping attribute `templates` entirely; the full raw data, including `templates`, remains listed in Tools -> States with only the signature stripped from the rendered text.
+More-info hiding of the custom-ui bookkeeping attribute `templates` is **always enabled in normal rendered Details**, independently of the signature-redaction option. Tools -> States and raw `{}` YAML views retain the full raw data, including `templates` and signatures. Copy operations and API exports can also retain full signatures; with signature redaction disabled, signatures remain visible in normal rendered views too.
 
 ## Debugging
 
@@ -78,6 +86,6 @@ custom-ui only evaluates its own `templates` attributes (JavaScript, in the brow
   A static `customize:` color never appears here: its value never changes, so the updates log is reserved for dynamic sources by construction. A Template integration attribute appears whenever its Jinja re-evaluates server-side; a custom-ui templated color appears whenever its template output changes. An entity losing its `icon_color` is logged as a change to `unset`. Tracing is as light as the other debug logs: only the incoming state payload is scanned, and templated recolorings are recorded alongside the template engine's own change detection. Tracing keeps no state of its own: a first sighting is an entity with no previous applied state (an entity removed and re-added is inventoried again). Because entities that predate the hook already have previous states, the first debug-enabled update instead runs a one-time full scan to seed the inventory; afterwards only the incoming payload is visited.
 
 - `[custom-ui] resolved <uri> (<mime_type>)` for every `media-source://` URI the frontend resolves, `[custom-ui] could not resolve media-source ...` warnings on failure, and a warning once over 500 distinct media-source URIs have been resolved.
-- `[custom-ui] filtered view: X signature(s), Y attribute row(s)` whenever the Tools -> States / more-info filter rewrites a view, `[custom-ui] states/more-info filter installed` when the filter installs, and `[custom-ui] filter skipped a node:` / `[custom-ui] fallback sweep skipped:` warnings if a node could not be handled.
+- `[custom-ui] filtered view: X signature(s), Y attribute row(s)` whenever the Tools -> States / more-info filter rewrites a view, and `[custom-ui] filter skipped a node:` / `[custom-ui] fallback sweep skipped:` warnings if a node could not be handled.
 
 Turn the toggle off to stop debug logs. With debug on, the HA frontend itself logs the full signed URLs, which is the supported way to inspect them during troubleshooting. The signed URLs and their signatures are never part of custom-ui's own debug output.
