@@ -1,6 +1,6 @@
 // === Meta ===
 const Name = "Custom-ui";
-const Version = "202701-beta3";
+const Version = "202701-beta4";
 const Description = "apply custom icon_color, evaluate templates and media-source in attributes";
 const Url = "https://github.com/Mariusthvdb/custom-ui";
 
@@ -631,13 +631,13 @@ window.customUI = {
   },
 
   // Filter the rendered DOM of the Tools > States page (/config/tools/state) and of
-  // more-info dialogs: redact media signatures in both; hide the fixed
-  // HideCustomUiTemplates rows in more-info only — the states page always shows all
-  // attributes.
+  // more-info dialogs. Signature redaction is opt-in; HideCustomUiTemplates rows are
+  // always hidden in more-info only — the states page always shows all attributes.
   // Uses a MutationObserver so it works regardless of the page's element tag; shadow
-  // roots are watched too. hass.states is untouched, so cards and entity pictures
-  // keep the full signed URL.
+  // roots are watched only when needed. hass.states is untouched, so cards and entity
+  // pictures keep the full signed URL.
   installUiFilterHook() {
+    const signatureFilter = this.isSignatureFilterEnabled();
     const onStatesPage = () =>
       location.pathname === "/config/tools/state" ||
       location.pathname.startsWith("/config/tools/state/");
@@ -663,12 +663,15 @@ window.customUI = {
       for (let i = 0; i < kids.length; i++) watchShadowRoots(kids[i]);
     };
     // allowHide: attribute-row hiding is more-info only; the states page always
-    // shows all attributes. Signature redaction applies in both. When the scanned
-    // node is a text node (Lit often adds bare text nodes), the hide pass inspects
-    // its parent element, which holds the label text.
+    // shows all attributes. Signature redaction is controlled by signatureFilter.
+    // When the scanned node is a text node (Lit often adds bare text nodes), the
+    // hide pass inspects its parent element, which holds the label text.
     const scan = (root, allowHide) => {
+      if (!signatureFilter && !allowHide) return;
       const el = root.nodeType === 3 ? root.parentNode || root : root;
-      const a = window.customUI.redactSignaturesInTree(root);
+      const a = signatureFilter
+        ? window.customUI.redactSignaturesInTree(root)
+        : 0;
       const b = allowHide
         ? window.customUI.hideAttributesInTree(el)
         : 0;
@@ -694,7 +697,7 @@ window.customUI = {
               if (dlg) moreInfoDialogs.add(dlg);
               if (inScope(n)) {
                 scan(n, !!dlg);
-                if (n.nodeType === 1) watchShadowRoots(n);
+                if (n.nodeType === 1 && (signatureFilter || dlg)) watchShadowRoots(n);
               }
             });
           }
@@ -704,23 +707,21 @@ window.customUI = {
       }
     });
     observer.observe(document.documentElement, { childList: true, subtree: true, characterData: true });
-    // Observe every shadow root the moment it is created, so text rendered inside a
-    // freshly attached root is filtered in the same microtask, before first paint
-    // (kills the brief flash of the full signature).
+    // Observe shadow roots needed for signature filtering or more-info hiding.
     const originalAttachShadow = Element.prototype.attachShadow;
     Element.prototype.attachShadow = function patchedAttachShadow(init) {
       const root = originalAttachShadow.call(this, init);
-      if (root && !observedRoots.has(root)) {
+      if (root && !observedRoots.has(root) && (signatureFilter || ancestorDialog(root.host))) {
         observedRoots.add(root);
         observer.observe(root, { childList: true, subtree: true, characterData: true });
       }
       return root;
     };
-    // Fallback rescan once a second: states page when its route is active, plus any
-    // more-info dialog currently open. Off-scope this only costs a pathname check.
+    // Fallback rescan once a second: signature filtering on the states page when
+    // enabled, plus template hiding in any more-info dialog currently open.
     setInterval(() => {
       try {
-        if (onStatesPage()) {
+        if (onStatesPage() && signatureFilter) {
           scan(document.documentElement, false);
         }
         for (const dlg of moreInfoDialogs) {
@@ -734,10 +735,14 @@ window.customUI = {
         if (window.customUI.debug) console.warn("[custom-ui] fallback sweep skipped:", e);
       }
     }, 1000);
-    if (onStatesPage()) {
+    if (onStatesPage() && signatureFilter) {
       scan(document.documentElement, false);
       watchShadowRoots(document.documentElement);
     }
+  },
+
+  isSignatureFilterEnabled() {
+    try { return localStorage.getItem("customUiSignatureFilter") === "true"; } catch (e) { return false; }
   },
 
   isHa2027OrNewer(version) {

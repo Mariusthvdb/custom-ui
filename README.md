@@ -124,6 +124,10 @@ customization in the script itself) and entities created by several add-ons can'
 custom-ui. E.g. Home Assistant Google Drive Backup. You can work 
 around that by creating template sensors for those entities, which you can again customize in HA.
 
+### Optional signature redaction
+
+Display-only `authSig`/`signature` redaction is **disabled by default**. To enable it, run `localStorage.setItem("customUiSignatureFilter", "true")` in the browser console and reload. To disable it, run `localStorage.removeItem("customUiSignatureFilter")` and reload. More-info `templates` hiding remains always enabled. See [TECHNICAL](TECHNICAL.md#signature-redaction) for the behavior and limitations.
+
 ### Not all Lovelace cards are created equal
 
 Whether a card shows your customizations depends on how the native HA card is implemented: some cards show both your templated `icon` and `icon_color`, some only the `icon`, and some do not pick up the customizations at all.

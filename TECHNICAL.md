@@ -28,7 +28,15 @@ The resolver only processes values returned by custom-ui templates. It does not 
 
 ## Signature redaction
 
-On the Tools -> States page and inside every more-info dialog, any URL query string carrying `authSig=` or `signature=` is cut from the displayed text, so a signed media URL renders as its plain path (`/media/local/x.png?authSig=...` -> `/media/local/x.png`).
+Signature redaction is **opt-in and disabled by default**. To enable it in a specific browser, run this in the browser console and then reload:
+
+```js
+localStorage.setItem("customUiSignatureFilter", "true");
+```
+
+To disable it, run `localStorage.removeItem("customUiSignatureFilter")` and reload.
+
+When enabled, any URL query string carrying `authSig=` or `signature=` on the Tools -> States page or inside a more-info dialog is cut from the displayed text, so a signed media URL renders as its plain path (`/media/local/x.png?authSig=...` -> `/media/local/x.png`). When disabled, Tools -> States/full-document signature scans and non-dialog shadow-root observation are skipped; the observation needed for more-info template hiding remains.
 
 This is display masking only:
 
@@ -37,7 +45,7 @@ This is display masking only:
 - Home Assistant's Copy buttons read the original value, so copied text can still contain a signature; treat it as sensitive.
 - Anything that re-exports attributes over the API still carries signatures.
 
-The more-info dialog also hides the custom-ui bookkeeping attribute `templates` entirely; the full raw data, including `templates`, remains listed in Tools -> States with only the signature stripped from the rendered text.
+More-info hiding of the custom-ui bookkeeping attribute `templates` is **always enabled**, independently of the signature-redaction option. The full raw data, including `templates`, remains listed in Tools -> States. Raw `{}` views, editable fields, copy operations, and API exports can retain full signatures; with signature redaction disabled, signatures also remain visible in normal rendered views.
 
 ## Debugging
 
