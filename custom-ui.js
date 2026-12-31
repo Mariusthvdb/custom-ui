@@ -556,6 +556,12 @@ window.customUI = {
   redactSignaturesInTree(node) {
     let count = 0;
     if (
+      node.nodeType === 1 &&
+      (node.isContentEditable || (node.classList && node.classList.contains("cm-content")))
+    ) {
+      return 0;
+    }
+    if (
       node.nodeType === 3 &&
       typeof node.nodeValue === "string" &&
       (node.nodeValue.includes("authSig=") || node.nodeValue.includes("signature=")) &&
@@ -589,6 +595,12 @@ window.customUI = {
   // whose own direct text (ignoring child elements like icons or nested spans) equals
   // the attribute name.
   hideAttributesInTree(node) {
+    if (
+      node.nodeType === 1 &&
+      (node.isContentEditable || (node.classList && node.classList.contains("cm-content")))
+    ) {
+      return 0;
+    }
     const hide = String(HideCustomUiTemplates || "").trim().toLowerCase();
     let count = 0;
     if (node.nodeType === 1 && hide) {
@@ -599,7 +611,7 @@ window.customUI = {
         .join("")
         .trim()
         .toLowerCase();
-      if (label && label === hide) {
+      if (label && label === hide && !this.isEditableNode(node)) {
           // the row is the nearest ancestor holding key + value (>= 2 element
           // children), capped a few levels up so we never hide a big container
           let row =

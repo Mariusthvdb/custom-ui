@@ -87,13 +87,13 @@ The Marketplace serves this `custom-ui.js` build with a minimum of HA 2027.1.0b0
 
 ## What's new in the 20261221 release
 
-This release makes custom-ui ready for Home Assistant's secure way of serving files from the media share: short-lived, signed URLs. Everything below is always active once custom-ui is installed, and there is nothing to configure.
+This release makes custom-ui ready for Home Assistant's secure way of serving files from the media share: short-lived, signed URLs. Media-source handling and normal more-info cleanup are active once installed; signature redaction and debug logging have the separate options noted below.
 
 - **[Secure pictures from the media share](TECHNICAL.md#media-source-resolution).** Point an entity picture at a `media-source://` URI from your media share (`/media`), the same format the Media Browser uses, and custom-ui takes care of the rest: it turns the URI into a picture your dashboards can display, without risking a lockout of your own IP.
-- **[Signatures stay out of sight](TECHNICAL.md#signature-redaction).** Custom-ui masks the full authorization signature (signed URL query strings) from any exposure, both in Tools -> States and in the more-info dialog, so screenshots and screen shares of those pages do not reveal them.
+- **[Signatures stay out of sight](TECHNICAL.md#signature-redaction).** Custom-ui can mask authorization signatures (signed URL query strings) in ordinary rendered Tools -> States and more-info Details views.
 
-  This is display-only: editable fields can still show signatures, and Copy buttons can copy them, so check these before sharing screenshots or copied text.
-- **Clean more-info dialogs.** The `templates` attribute custom-ui adds behind the scenes no longer appears in the more-info dialog, leaving only the attributes that matter, such as the resolved entity picture.
+  This is display-only: raw `{}` YAML views and editable fields can still show signatures, and Copy buttons can copy them, so check these before sharing screenshots or copied text.
+- **Clean more-info dialogs.** The `templates` attribute custom-ui adds behind the scenes no longer appears in normal more-info Details, leaving only the attributes that matter, such as the resolved entity picture. Raw `{}` YAML views remain fully raw.
 - **[Debug logging made simple](TECHNICAL.md#debugging).** One switch: open **Settings -> Tools -> Debug** and turn on the request/response observation toggle, per browser.
 
 **A note of caution:** set the `media-source://` URI on a template entity's `picture:` option, and custom-ui [handles the display](TECHNICAL.md#safe-and-unsafe-ways-to-set-a-uri). Do not set it as a fixed `entity_picture:` in `homeassistant: customize:`: elements that don't understand it will keep trying to load it as a plain picture, and Home Assistant can count those failed loads as failed logins and [ban your IP](https://www.home-assistant.io/integrations/http/#ip-filtering-and-banning).
@@ -126,7 +126,7 @@ around that by creating template sensors for those entities, which you can again
 
 ### Optional signature redaction
 
-Display-only `authSig`/`signature` redaction is **disabled by default**. To enable it, run `localStorage.setItem("customUiSignatureFilter", "true")` in the browser console and reload. To disable it, run `localStorage.removeItem("customUiSignatureFilter")` and reload. More-info `templates` hiding remains always enabled. See [TECHNICAL](TECHNICAL.md#signature-redaction) for the behavior and limitations.
+Display-only `authSig`/`signature` redaction is **disabled by default**. To enable it, run `localStorage.setItem("customUiSignatureFilter", "true")` in the browser console and reload. To disable it, run `localStorage.removeItem("customUiSignatureFilter")` and reload. Normal more-info Details always hides `templates`; raw `{}` YAML views remain fully raw and are not rewritten. See [TECHNICAL](TECHNICAL.md#signature-redaction) for the behavior and limitations.
 
 ### Not all Lovelace cards are created equal
 
