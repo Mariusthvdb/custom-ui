@@ -1,6 +1,6 @@
 // === Meta ===
 const Name = "Custom-ui";
-const Version = "local-dev";
+const Version = "202701-beta2";
 const Description = "apply custom icon_color, evaluate templates and media-source in attributes";
 const Url = "https://github.com/Mariusthvdb/custom-ui";
 
