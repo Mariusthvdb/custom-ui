@@ -155,6 +155,7 @@ window.customUI = {
     const templates = entity.attributes?.templates;
     if (!templates) return entity;
 
+    const rawAttributes = entity.untemplated_attributes ?? entity.attributes;
     const newAttributes = {};
     const templateKeys = Object.keys(templates);
 
@@ -188,15 +189,15 @@ window.customUI = {
       }
     }
 
-    if (!Object.keys(newAttributes).length) return entity;
+    if (!Object.keys(newAttributes).length && rawAttributes === entity.attributes) return entity;
 
     return {
       ...entity,
       attributes: {
-        ...entity.attributes,
+        ...rawAttributes,
         ...newAttributes
       },
-      untemplated_attributes: entity.untemplated_attributes ?? entity.attributes
+      untemplated_attributes: rawAttributes
     };
   },
 
