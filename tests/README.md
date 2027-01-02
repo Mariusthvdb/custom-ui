@@ -6,7 +6,11 @@ Run the suite from the repository root:
 node --test tests/*.test.cjs
 ```
 
-The suite uses Node's built-in test runner with VM/DOM mocks and runs in the Validate workflow. Its 17 tests are ordered by importance:
+The suite uses Node's built-in test runner with VM/DOM mocks and runs in the Validate workflow. Its 17 tests are ordered by function and importance:
+
+These are regression tests, not proof of a bug or real-HA compatibility. Every bug fix or runtime behavior change must also provide the real HA version, failing configuration, actual/expected result, and before/after evidence required by the [PR template](../.github/PULL_REQUEST_TEMPLATE.md). Include evaluation counts when evaluation behavior changes.
+
+Mock-only or synthetic evidence may supplement that proof, but cannot replace it.
 
 ### Compatibility and initialization
 
@@ -33,7 +37,3 @@ The suite uses Node's built-in test runner with VM/DOM mocks and runs in the Val
 15. The compiled-template cache remains capped at 500 entries.
 16. The media-source cache remains capped at 500 with one churn warning.
 17. Failed media resolutions are negatively cached and bounded at 200.
-
-These are regression tests, not proof of a bug or real-HA compatibility. Every bug fix or runtime behavior change must also provide the real HA version, failing configuration, actual/expected result, and before/after evidence required by the [PR template](../.github/PULL_REQUEST_TEMPLATE.md). Include evaluation counts when evaluation behavior changes.
-
-Mock-only or synthetic evidence may supplement that proof, but cannot replace it.
