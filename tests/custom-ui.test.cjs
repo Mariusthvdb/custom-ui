@@ -130,7 +130,13 @@ test('initialization banners and registers only after successful hook installati
   assert.equal(accepted.customUI.initDone, true);
   assert.equal(accepted.calls.groupCollapsed.length, 1);
   assert.equal(accepted.window.CUSTOM_UI_LIST.length, 1);
-  assert.match(accepted.window.CUSTOM_UI_LIST[0].version, /202701-beta4/);
+  const expected = vm.runInContext(
+    '({ name: Name, version: `${Version} ${Description}`, url: Url })',
+    accepted.context
+  );
+  assert.equal(accepted.window.CUSTOM_UI_LIST[0].name, expected.name);
+  assert.equal(accepted.window.CUSTOM_UI_LIST[0].version, expected.version);
+  assert.equal(accepted.window.CUSTOM_UI_LIST[0].url, expected.url);
 });
 
 test('compiled template cache remains capped at 500', () => {
@@ -222,7 +228,7 @@ function templateRow(editable) {
     childNodes: [],
     parentElement: row,
     getRootNode: () => null,
-    closest: () => row,
+    closest: () => null,
   };
   const value = { nodeType: 1, tagName: 'DIV', classList: { contains: () => false }, childNodes: [], parentElement: row, getRootNode: () => null };
   label.childNodes = [{ nodeType: 3, nodeValue: 'templates', parentElement: label }];
