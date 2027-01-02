@@ -7,6 +7,7 @@ const Url = "https://github.com/Mariusthvdb/custom-ui";
 // custom-ui's own attribute hidden in more-info dialogs (display-only;
 // hass.states is never modified). Fixed, no YAML options.
 const HideCustomUiTemplates = "templates";
+const PendingTemplateDependency = Symbol("pending template dependency");
 
 // Define the custom-ui object and its methods
 window.customUI = {
@@ -151,7 +152,7 @@ window.customUI = {
   },
 
   // Apply template attributes to an entity's attributes
-  maybeApplyTemplateAttributes(hass, states, entity) {
+  *maybeApplyTemplateAttributes(hass, states, entity, pendingDependency) {
     const templates = entity.attributes?.templates;
     if (!templates) return entity;
 
@@ -167,20 +168,24 @@ window.customUI = {
       }
 
       const template = templates[key];
-      // Templates always read the RAW attributes of their own entity: after pass 1
-      // entity.attributes may already contain templated values, and a self-referencing
-      // template (e.g. friendly_name reading attributes.friendly_name) would append its
-      // own output again on pass 2 (see #180). Cross-entity reads still see pass-1
-      // results through states/entities.
-      const value = window.customUI.computeTemplate(
-        template,
-        hass,
-        states,
-        entity,
-        entity.untemplated_attributes ?? entity.attributes,
-        entity.untemplated_attributes?.[key] ?? entity.attributes[key],
-        entity.untemplated_state ?? entity.state
-      );
+      // The entity being evaluated is always the raw object. Other entities
+      // are resolved on demand through states/entities.
+      let value;
+      let dependency;
+      do {
+        value = this.computeTemplate(
+          template,
+          hass,
+          states,
+          entity,
+          entity.attributes,
+          entity.attributes[key],
+          entity.state,
+          pendingDependency
+        );
+        dependency = pendingDependency();
+        if (dependency !== undefined) yield dependency;
+      } while (dependency !== undefined);
 
       if (value !== null) {
         const resolved = window.customUI.maybeResolveMediaSource(value, hass);
@@ -236,28 +241,51 @@ window.customUI = {
   },
 
   evaluateTemplates(hass, states, templatedKeys, updatedStates = { ...states }) {
-    // First pass: evaluate every templated entity against the raw input states.
-    for (const key of templatedKeys) {
-      updatedStates[key] = window.customUI.maybeApplyTemplateAttributes(
-        hass,
-        states,
-        states[key]
-      );
-    }
-
-    // Second pass: re-evaluate against the first-pass results, so templates
-    // reading another entity's templated attribute don't depend on key order.
-    const firstPassHass = Object.create(hass, {
-      states: { value: updatedStates, enumerable: true }
+    // Resolve dependencies on an explicit stack. An incomplete attribute
+    // is evaluated again after its dependency is ready; completed attributes
+    // and entities are not repeated. Only a cycle's back edge reads raw state.
+    const resolved = new Set();
+    const resolving = new Set();
+    const stack = [];
+    let dependency;
+    const pendingDependency = () => dependency;
+    const view = new Proxy(states, {
+      get(target, key) {
+        if (!templatedKeys.has(key)) return Reflect.get(target, key);
+        if (resolved.has(key)) return updatedStates[key];
+        if (resolving.has(key)) return states[key];
+        dependency ??= key;
+        throw PendingTemplateDependency;
+      }
     });
-    for (const key of templatedKeys) {
-      updatedStates[key] = window.customUI.maybeApplyTemplateAttributes(
-        firstPassHass,
-        updatedStates,
-        updatedStates[key]
-      );
-    }
+    const templateHass = Object.create(hass, {
+      states: { value: view, enumerable: true }
+    });
+    const push = key => {
+      resolving.add(key);
+      stack.push([key, this.maybeApplyTemplateAttributes(
+        templateHass, view, states[key], pendingDependency
+      )]);
+    };
 
+    // Root order makes cycle fallback independent of input ordering.
+    for (const key of [...templatedKeys].sort()) {
+      if (resolved.has(key)) continue;
+      push(key);
+      while (stack.length) {
+        const [current, evaluation] = stack[stack.length - 1];
+        dependency = undefined;
+        const { done, value } = evaluation.next();
+        if (done) {
+          updatedStates[current] = value;
+          resolved.add(current);
+          resolving.delete(current);
+          stack.pop();
+        } else {
+          push(value);
+        }
+      }
+    }
     return updatedStates;
   },
 
@@ -275,7 +303,7 @@ window.customUI = {
       return false;
     }
 
-    // Keep the two template passes in sync incrementally. Only materialize a
+    // Keep input and derived state views in sync incrementally. Only materialize a
     // fresh snapshot when a consumer actually reads hass.states.
     let input = {};
     let output = {};
@@ -830,7 +858,7 @@ window.customUI = {
   },
 
   // Evaluate a template expression (compiled functions are cached per template body)
-  computeTemplate(template, hass, entities, entity, attributes, attribute, state) {
+  computeTemplate(template, hass, entities, entity, attributes, attribute, state, pendingDependency) {
     const functionBody =
       template.indexOf("return") >= 0 ? template : `return \`${template}\`;`;
 
@@ -853,6 +881,7 @@ window.customUI = {
       }
       return fn(hass, entities, entity, attributes, attribute, state);
     } catch (e) {
+      if (pendingDependency() !== undefined) return null;
       console.warn(`${e.name}: ${e.message} in custom-ui template ${functionBody}`);
       return null;
     }
