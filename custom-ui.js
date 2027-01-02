@@ -167,19 +167,16 @@ window.customUI = {
       }
 
       const template = templates[key];
-      // Templates always read the RAW attributes of their own entity: after pass 1
-      // entity.attributes may already contain templated values, and a self-referencing
-      // template (e.g. friendly_name reading attributes.friendly_name) would append its
-      // own output again on pass 2 (see #180). Cross-entity reads still see pass-1
-      // results through states/entities.
+      // The entity being evaluated is always the raw object. Other entities
+      // are resolved on demand through states/entities.
       const value = window.customUI.computeTemplate(
         template,
         hass,
         states,
         entity,
-        entity.untemplated_attributes ?? entity.attributes,
-        entity.untemplated_attributes?.[key] ?? entity.attributes[key],
-        entity.untemplated_state ?? entity.state
+        entity.attributes,
+        entity.attributes[key],
+        entity.state
       );
 
       if (value !== null) {
@@ -236,28 +233,33 @@ window.customUI = {
   },
 
   evaluateTemplates(hass, states, templatedKeys, updatedStates = { ...states }) {
-    // First pass: evaluate every templated entity against the raw input states.
-    for (const key of templatedKeys) {
-      updatedStates[key] = window.customUI.maybeApplyTemplateAttributes(
-        hass,
-        states,
-        states[key]
-      );
-    }
-
-    // Second pass: re-evaluate against the first-pass results, so templates
-    // reading another entity's templated attribute don't depend on key order.
-    const firstPassHass = Object.create(hass, {
-      states: { value: updatedStates, enumerable: true }
+    // Resolve dependencies once per batch, not in a fixed number of passes.
+    // A cycle reads the raw state at its back edge; sorting the root keys makes
+    // that fallback independent of the order in which HA supplied the entities.
+    const resolved = new Set();
+    const resolving = new Set();
+    const view = new Proxy(states, {
+      get(target, key) {
+        return templatedKeys.has(key) ? resolve(key) : Reflect.get(target, key);
+      }
     });
-    for (const key of templatedKeys) {
-      updatedStates[key] = window.customUI.maybeApplyTemplateAttributes(
-        firstPassHass,
-        updatedStates,
-        updatedStates[key]
-      );
-    }
+    const templateHass = Object.create(hass, {
+      states: { value: view, enumerable: true }
+    });
+    const resolve = key => {
+      if (resolved.has(key)) return updatedStates[key];
+      if (resolving.has(key)) return states[key];
+      resolving.add(key);
+      try {
+        updatedStates[key] = this.maybeApplyTemplateAttributes(templateHass, view, states[key]);
+        resolved.add(key);
+        return updatedStates[key];
+      } finally {
+        resolving.delete(key);
+      }
+    };
 
+    for (const key of [...templatedKeys].sort()) resolve(key);
     return updatedStates;
   },
 
@@ -275,7 +277,7 @@ window.customUI = {
       return false;
     }
 
-    // Keep the two template passes in sync incrementally. Only materialize a
+    // Keep input and derived state views in sync incrementally. Only materialize a
     // fresh snapshot when a consumer actually reads hass.states.
     let input = {};
     let output = {};
