@@ -2,6 +2,14 @@
 
 This document holds the technical background behind the custom-ui features described in the [README](README.md). You do not need it to use custom-ui; it is here for those who want to know exactly what happens under the hood.
 
+## Template dependencies
+
+Templates read the raw attributes of their own entity. Reads of other entities' templated attributes resolve on demand through either `entities` or `hass.states`, without a fixed number of evaluation passes or a recursive call stack. A template returning `null` leaves the original attribute unchanged.
+
+For circular dependencies, roots are evaluated in entity-ID order. Only a read back to an entity already being evaluated sees that entity's raw state; other reads see the derived state. This makes the fallback deterministic, not a fixed-point evaluation of the cycle.
+
+A template interrupted by an unresolved dependency is evaluated again once that dependency is ready. Templates should compute values without side effects; completed attributes are not repeated within the batch.
+
 ## Media-source resolution
 
 Home Assistant serves files from the media share (`/media`) through short-lived, signed URLs (`/media/local/...?authSig=...`). This is different from the `/www` folder, which is served via `/local/` URLs [without authentication](https://www.home-assistant.io/integrations/http/#hosting-files): in the HA documentation's own words, those files "aren't protected by the Home Assistant authentication" and can be accessed by anybody with the URL. The media share, on the other hand, is private, which is why a `media-source://` URI is not a fetchable URL on its own: the file lives on the authenticated media share, so any consumer (the HA media browser, the picture card, UIX background spark, ...) must resolve and sign it first.
